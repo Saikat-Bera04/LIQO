@@ -17,7 +17,16 @@ export const slippageBps = z.number().int().min(0).max(10_000).optional();
 
 export const pageQuery = z.object({ page: z.coerce.number().int().min(1).max(10).default(1) });
 
-export const swapBody = z
-  .object({ inputMint: solanaAddress, outputMint: solanaAddress, amount: baseUnitAmount, slippageBps })
+const swapFields = { inputMint: solanaAddress, outputMint: solanaAddress, amount: baseUnitAmount, slippageBps };
+const distinctMints = (b: { inputMint: string; outputMint: string }) => b.inputMint !== b.outputMint;
+const distinctMintsError = { message: 'inputMint and outputMint must differ', path: ['outputMint'] };
+
+export const swapBody = z.object(swapFields).strict().refine(distinctMints, distinctMintsError);
+
+/** Mainnet uses Jupiter; devnet (guarded only) uses Orca's devnet pool. */
+export const cluster = z.enum(['mainnet', 'devnet']).default('mainnet');
+
+export const clusterSwapBody = z
+  .object({ ...swapFields, cluster })
   .strict()
-  .refine((b) => b.inputMint !== b.outputMint, { message: 'inputMint and outputMint must differ', path: ['outputMint'] });
+  .refine(distinctMints, distinctMintsError);

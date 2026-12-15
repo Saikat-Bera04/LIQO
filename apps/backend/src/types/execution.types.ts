@@ -9,7 +9,7 @@ export interface RouteHop {
 }
 
 export interface QuoteSummary {
-  source: 'jupiter-swap-v2';
+  source: 'jupiter-swap-v2' | 'orca-whirlpool-devnet';
   requestId: string;
   inputMint: string;
   outputMint: string;
@@ -98,7 +98,8 @@ export interface GuardStatus {
 
 /** Jupiter /build route wrapped in begin_trade / finalize_trade, unsigned. */
 export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
-  /** `dg-<tradeId>`: pass to /api/trade/guarded-submit and /api/trade/receipt. */
+  cluster: 'mainnet' | 'devnet';
+  /** `dg-<tradeId>` (mainnet) or `dg-dev-<tradeId>`: pass to /api/trade/guarded-submit and /api/trade/receipt. */
   requestId: string;
   taker: string;
   transaction: string;

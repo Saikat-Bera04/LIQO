@@ -1,3 +1,5 @@
+import type { Cluster } from './networks';
+
 /**
  * Trades submitted from this browser. The backend keeps no trade history, so
  * this is a local index of signatures; every entry is re-verified on-chain via
@@ -13,6 +15,8 @@ export interface LocalTradeRecord {
   minOutAmount: string;
   requestId: string;
   submittedAt: string;
+  /** Absent on records saved before devnet support: those were mainnet. */
+  cluster?: Cluster;
 }
 
 const KEY = 'depthguard.trades.v1';

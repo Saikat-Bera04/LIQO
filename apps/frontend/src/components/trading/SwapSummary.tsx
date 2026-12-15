@@ -33,7 +33,7 @@ export function SwapSummary({
       </h3>
       <div className="space-y-1.5 font-mono text-[11px]">
         <div className="flex justify-between">
-          <span className="text-[#0D0D0C]/60">Signer (Phantom)</span>
+          <span className="text-[#0D0D0C]/60">Signer (wallet)</span>
           <span className="text-[#0D0D0C]">
             {walletAddress ? formatAddress(walletAddress, 6) : 'Not connected'}
           </span>
@@ -69,7 +69,7 @@ export function SwapSummary({
           className="mt-0.5 rounded border-[#0D0D0C]/30"
         />
         <span>
-          I have reviewed the expected output, minimum output, and risk warnings, and authorize requesting a signature from Phantom.
+          I have reviewed the expected output, minimum output, and risk warnings, and authorize requesting a signature from my wallet.
         </span>
       </label>
     </div>

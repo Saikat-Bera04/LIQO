@@ -1,3 +1,3 @@
-import { swapBody } from './common.schema.js';
+import { clusterSwapBody } from './common.schema.js';
 
-export const quoteBody = swapBody;
+export const quoteBody = clusterSwapBody;

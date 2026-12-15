@@ -5,20 +5,20 @@ import { env } from '../../config/env.js';
 import { ORDER_TRACKING_TTL_MS, QUOTE_MAX_AGE_MS } from '../../config/constants.js';
 import type { GuardedOrderSummary, GuardedSubmitResult, GuardStatus } from '../../types/execution.types.js';
 import { AppError } from '../../utils/errors.js';
-import { jupiterClient, type JupiterBuild, type JupiterClient } from '../jupiter/jupiter.client.js';
-import { mapRoute, priceImpactPercent } from '../jupiter/jupiter.mapper.js';
-import { solanaClient, type SolanaClient } from '../solana/solana.client.js';
+import { SolanaClient, solanaClient } from '../solana/solana.client.js';
 import {
-  GUARD_BYTES_BUDGET,
   GuardTransactionTooLarge,
-  MAX_TRANSACTION_BYTES,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   associatedTokenAddress,
   composeGuardedTransaction,
   sessionPda,
   type GuardAccounts,
+  type SwapParts,
 } from './guard.instructions.js';
+import { JupiterRouteSource, OrcaDevnetRouteSource, type RouteSource } from './route-sources.js';
+
+export type Cluster = 'mainnet' | 'devnet';
 
 const STATUS_TTL_MS = 60_000;
 const MAX_COMPUTE_UNITS = 1_400_000;
@@ -39,6 +39,8 @@ type GuardedState = 'issued' | 'submitting' | 'submitted' | 'unknown';
 
 export interface TrackedGuardedOrder {
   requestId: string;
+  tradeId: string;
+  cluster: Cluster;
   taker: string;
   inputMint: string;
   outputMint: string;
@@ -52,7 +54,7 @@ export interface TrackedGuardedOrder {
 }
 
 /**
- * Guarded swaps: Jupiter /build instructions wrapped in DepthGuard's
+ * Guarded swaps: a route's instructions (Jupiter /build on mainnet, Orca on devnet) wrapped in DepthGuard's
  * begin_trade / finalize_trade, so the swap reverts on-chain unless the
  * user's output account grows by at least the minimum.
  *
@@ -66,8 +68,9 @@ export class GuardService {
   readonly programId: PublicKey;
 
   constructor(
-    private readonly jupiter: JupiterClient = jupiterClient,
-    private readonly rpc: SolanaClient = solanaClient,
+    readonly cluster: Cluster,
+    private readonly source: RouteSource,
+    private readonly rpc: SolanaClient,
     programId: string = env.DEPTHGUARD_PROGRAM_ID
   ) {
     this.programId = new PublicKey(programId);
@@ -98,13 +101,9 @@ export class GuardService {
       });
     }
 
-    const build = await this.jupiter.build({ ...p, maxBytes: MAX_TRANSACTION_BYTES - GUARD_BYTES_BUDGET });
-    if (build.inputMint !== p.inputMint || build.outputMint !== p.outputMint || build.inAmount !== p.amount) {
-      throw new AppError(502, 'Jupiter response does not match the requested swap', 'UPSTREAM_MISMATCH');
-    }
-    if (build.swapMode !== 'ExactIn') throw new AppError(502, 'Jupiter returned a non-ExactIn route', 'UPSTREAM_MISMATCH');
-    if (BigInt(build.outAmount) <= 0n || BigInt(build.otherAmountThreshold) <= 0n) {
-      throw new AppError(422, 'Jupiter found no route with positive output', 'NO_ROUTE');
+    const route = await this.source.route(p);
+    if (BigInt(route.outAmount) <= 0n || BigInt(route.minOutAmount) <= 0n) {
+      throw new AppError(422, 'No route with positive output', 'NO_ROUTE');
     }
 
     const user = new PublicKey(p.taker);
@@ -119,23 +118,25 @@ export class GuardService {
       tokenProgram,
       tradeId,
     };
-    // Jupiter's slippage-adjusted threshold, now enforced by our program on the
+    // The route's slippage-adjusted minimum, now enforced by our program on the
     // user's own output account rather than only inside the route.
-    const minimumOutput = BigInt(build.otherAmountThreshold);
+    const minimumOutput = BigInt(route.minOutAmount);
 
     const { value: latest } = await this.rpc.call('getLatestBlockhash', [{ commitment: 'confirmed' }], blockhashSchema);
-    const computeUnitLimit = await this.simulateUnits(build, guard, minimumOutput, latest.blockhash);
-    const tx = this.compose(build, guard, minimumOutput, computeUnitLimit, latest.blockhash);
+    const computeUnitLimit = await this.simulateUnits(route.parts, guard, minimumOutput, latest.blockhash);
+    const tx = this.compose(route.parts, guard, minimumOutput, computeUnitLimit, latest.blockhash);
 
     const fetchedAt = Date.now();
-    const requestId = `dg-${tradeId}`;
+    const requestId = `dg-${this.cluster === 'devnet' ? 'dev-' : ''}${tradeId}`;
     this.prune();
     this.orders.set(requestId, {
       requestId,
+      tradeId: tradeId.toString(),
+      cluster: this.cluster,
       taker: p.taker,
       inputMint: p.inputMint,
       outputMint: p.outputMint,
-      outAmount: build.outAmount,
+      outAmount: route.outAmount,
       minOutAmount: minimumOutput.toString(),
       message: Buffer.from(tx.message.serialize()),
       issuedAt: fetchedAt,
@@ -143,19 +144,20 @@ export class GuardService {
     });
 
     return {
-      source: 'jupiter-swap-v2',
+      source: route.source,
+      cluster: this.cluster,
       requestId,
-      inputMint: build.inputMint,
-      outputMint: build.outputMint,
-      inAmount: build.inAmount,
-      outAmount: build.outAmount,
+      inputMint: route.inputMint,
+      outputMint: route.outputMint,
+      inAmount: route.inAmount,
+      outAmount: route.outAmount,
       minOutAmount: minimumOutput.toString(),
-      slippageBps: build.slippageBps ?? null,
-      priceImpactPct: priceImpactPercent(build),
+      slippageBps: route.slippageBps,
+      priceImpactPct: route.priceImpactPct,
       inUsdValue: null,
       outUsdValue: null,
-      router: 'jupiter-build',
-      route: mapRoute(build),
+      router: route.router,
+      route: route.route,
       fetchedAt: new Date(fetchedAt).toISOString(),
       expiresAt: new Date(fetchedAt + QUOTE_MAX_AGE_MS).toISOString(),
       taker: p.taker,
@@ -236,9 +238,9 @@ export class GuardService {
     throw new AppError(422, 'Output mint is not an SPL Token or Token-2022 mint on this cluster', 'UNSUPPORTED_MINT');
   }
 
-  private compose(build: JupiterBuild, guard: GuardAccounts, minimumOutput: bigint, computeUnitLimit: number, blockhash: string) {
+  private compose(parts: SwapParts, guard: GuardAccounts, minimumOutput: bigint, computeUnitLimit: number, blockhash: string) {
     try {
-      return composeGuardedTransaction(build, guard, { minimumOutput, computeUnitLimit, recentBlockhash: blockhash });
+      return composeGuardedTransaction(parts, guard, { minimumOutput, computeUnitLimit, recentBlockhash: blockhash });
     } catch (e) {
       if (e instanceof GuardTransactionTooLarge) {
         throw new AppError(422, 'This route is too large to carry the guard; try a smaller amount or another pair', 'GUARD_TX_TOO_LARGE');
@@ -248,8 +250,8 @@ export class GuardService {
   }
 
   /** Simulates the guarded transaction; a failing simulation is reported, not hidden. */
-  private async simulateUnits(build: JupiterBuild, guard: GuardAccounts, minimumOutput: bigint, blockhash: string): Promise<number> {
-    const draft = this.compose(build, guard, minimumOutput, MAX_COMPUTE_UNITS, blockhash);
+  private async simulateUnits(parts: SwapParts, guard: GuardAccounts, minimumOutput: bigint, blockhash: string): Promise<number> {
+    const draft = this.compose(parts, guard, minimumOutput, MAX_COMPUTE_UNITS, blockhash);
     const sim = await this.rpc.call(
       'simulateTransaction',
       [
@@ -274,4 +276,12 @@ export class GuardService {
   }
 }
 
-export const guardService = new GuardService();
+export const guardServices: Record<Cluster, GuardService> = {
+  mainnet: new GuardService('mainnet', new JupiterRouteSource(), solanaClient),
+  devnet: new GuardService('devnet', new OrcaDevnetRouteSource(), new SolanaClient(env.DEVNET_RPC_URL)),
+};
+
+/** The service that issued `requestId`, if any. */
+export function guardForRequest(requestId: string): GuardService | undefined {
+  return Object.values(guardServices).find((g) => g.getOrder(requestId));
+}

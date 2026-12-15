@@ -2,8 +2,9 @@
 
 import { useCallback } from 'react';
 import { VersionedTransaction } from '@solana/web3.js';
-import { getPhantomProvider } from '@/lib/solana';
 import { saveTrade } from '@/lib/history';
+import { useNetworkStore } from '@/stores/network.store';
+import { useWallet } from './useWallet';
 import { tradeService } from '@/services/trade.service';
 import { useExecutionStore, useQuoteStore, useTradeFormStore } from '@/stores/trade.store';
 import type { Receipt } from '@/types/trade';
@@ -16,25 +17,27 @@ const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Order → Phantom signature → one submission → on-chain receipt.
+ * Order → wallet signature → one submission → on-chain receipt.
  * The backend never signs: the wallet holder authorizes every swap, and
  * success is only reported once the receipt endpoint confirms the balance change.
  *
- * Standard mode: Jupiter /order, relayed through Jupiter /execute.
- * Guarded mode: Jupiter /build wrapped in DepthGuard begin/finalize, sent by
- * the backend over RPC; success additionally needs the program's on-chain receipt.
+ * Standard mode (mainnet): Jupiter /order, relayed through Jupiter /execute.
+ * Guarded mode: the route (Jupiter /build on mainnet, Orca on devnet) wrapped
+ * in DepthGuard begin/finalize, sent by the backend over RPC; success
+ * additionally needs the program's on-chain receipt. Devnet is guarded only.
  */
 export function useSwapExecution() {
   const { slippageBps, protectionMode } = useTradeFormStore();
   const { quote } = useQuoteStore();
   const { setPhase, setTxSignature, setReceipt, setExecutionError } = useExecutionStore();
+  const cluster = useNetworkStore((s) => s.cluster);
+  const { signTransaction } = useWallet();
 
   return useCallback(
     async (owner: string) => {
-      const provider = getPhantomProvider();
-      if (!quote || !provider?.signTransaction) {
+      if (!quote || !signTransaction) {
         setPhase('failed');
-        setExecutionError('Phantom with transaction signing is required.');
+        setExecutionError('Connect a wallet that supports transaction signing.');
         return;
       }
       // Trade exactly what was quoted and reviewed, even if the form changed since.
@@ -44,22 +47,24 @@ export function useSwapExecution() {
       setReceipt(null);
 
       try {
-        const guarded = protectionMode === 'anchor_guard';
+        const guarded = cluster === 'devnet' || protectionMode === 'anchor_guard';
         const request = { inputMint, outputMint, amount: quote.inAmount, slippageBps, taker: owner };
         setPhase('building_order');
-        const { order } = guarded ? await tradeService.guardedOrder(request) : await tradeService.order(request);
+        const { order } = guarded
+          ? await tradeService.guardedOrder({ ...request, cluster })
+          : await tradeService.order(request);
         // The order is a fresh quote: never sign for less than the user reviewed.
         if (BigInt(order.minOutAmount) < BigInt(quote.minOutAmount)) {
           throw new Error(
             guarded
-              ? `The guarded route’s minimum output (${order.minOutAmount}) is below the reviewed quote (${quote.minOutAmount}): Jupiter /build chose a different route than the quote. Fetch a new quote or use standard mode.`
+              ? `The guarded route’s minimum output (${order.minOutAmount}) is below the reviewed quote (${quote.minOutAmount}): the route or pool price changed since the quote. Fetch a new quote.`
               : 'The price moved: the order’s minimum output is below the reviewed quote. Fetch a new quote.'
           );
         }
 
         setPhase('awaiting_wallet_signature');
         const tx = VersionedTransaction.deserialize(fromBase64(order.transaction));
-        const signed = await provider.signTransaction(tx);
+        const signed = await signTransaction(tx);
 
         setPhase('submitting');
         const signedB64 = toBase64(signed.serialize());
@@ -84,6 +89,7 @@ export function useSwapExecution() {
           minOutAmount: order.minOutAmount,
           requestId: order.requestId,
           submittedAt: new Date().toISOString(),
+          cluster,
         });
 
         setPhase('verifying');
@@ -95,6 +101,7 @@ export function useSwapExecution() {
             inputMint,
             outputMint,
             requestId: order.requestId,
+            cluster,
           }));
           if (receipt.status !== 'pending' && receipt.status !== 'not_found') break;
           await sleep(RECEIPT_INTERVAL_MS);
@@ -117,6 +124,6 @@ export function useSwapExecution() {
         setExecutionError(err instanceof Error ? err.message : 'Execution failed.');
       }
     },
-    [protectionMode, quote, setExecutionError, setPhase, setReceipt, setTxSignature, slippageBps]
+    [cluster, protectionMode, quote, signTransaction, setExecutionError, setPhase, setReceipt, setTxSignature, slippageBps]
   );
 }

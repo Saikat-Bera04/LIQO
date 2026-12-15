@@ -88,7 +88,7 @@ export function finalizeTradeIx(a: GuardAccounts): TransactionInstruction {
   });
 }
 
-function toInstruction(ix: JupiterInstruction): TransactionInstruction {
+export function fromJupiterInstruction(ix: JupiterInstruction): TransactionInstruction {
   return new TransactionInstruction({
     programId: new PublicKey(ix.programId),
     keys: ix.accounts.map((k) => ({ pubkey: new PublicKey(k.pubkey), isSigner: k.isSigner, isWritable: k.isWritable })),
@@ -96,20 +96,39 @@ function toInstruction(ix: JupiterInstruction): TransactionInstruction {
   });
 }
 
-function lookupTables(build: JupiterBuild): AddressLookupTableAccount[] {
-  return Object.entries(build.addressesByLookupTableAddress).map(
-    ([key, addresses]) =>
-      new AddressLookupTableAccount({
-        key: new PublicKey(key),
-        state: {
-          deactivationSlot: BigInt('18446744073709551615'),
-          lastExtendedSlot: 0,
-          lastExtendedSlotStartIndex: 0,
-          authority: undefined,
-          addresses: addresses.map((x) => new PublicKey(x)),
-        },
-      })
-  );
+/** A swap split around the guard: setup runs before begin_trade, cleanup after finalize_trade. */
+export interface SwapParts {
+  computeBudget: TransactionInstruction[];
+  setup: TransactionInstruction[];
+  swap: TransactionInstruction[];
+  cleanup: TransactionInstruction[];
+  lookupTables: AddressLookupTableAccount[];
+}
+
+export function jupiterSwapParts(build: JupiterBuild): SwapParts {
+  return {
+    computeBudget: build.computeBudgetInstructions.map(fromJupiterInstruction),
+    setup: build.setupInstructions.map(fromJupiterInstruction),
+    swap: [fromJupiterInstruction(build.swapInstruction)],
+    cleanup: [
+      ...(build.cleanupInstruction ? [fromJupiterInstruction(build.cleanupInstruction)] : []),
+      ...build.otherInstructions.map(fromJupiterInstruction),
+      ...(build.tipInstruction ? [fromJupiterInstruction(build.tipInstruction)] : []),
+    ],
+    lookupTables: Object.entries(build.addressesByLookupTableAddress).map(
+      ([key, addresses]) =>
+        new AddressLookupTableAccount({
+          key: new PublicKey(key),
+          state: {
+            deactivationSlot: BigInt('18446744073709551615'),
+            lastExtendedSlot: 0,
+            lastExtendedSlotStartIndex: 0,
+            authority: undefined,
+            addresses: addresses.map((x) => new PublicKey(x)),
+          },
+        })
+    ),
+  };
 }
 
 export class GuardTransactionTooLarge extends Error {}
@@ -120,23 +139,21 @@ export class GuardTransactionTooLarge extends Error {}
  * follows finalize_trade (it may close the wSOL account before measurement).
  */
 export function composeGuardedTransaction(
-  build: JupiterBuild,
+  parts: SwapParts,
   guard: GuardAccounts,
   o: { minimumOutput: bigint; computeUnitLimit: number; recentBlockhash: string }
 ): VersionedTransaction {
   const instructions = [
     ComputeBudgetProgram.setComputeUnitLimit({ units: o.computeUnitLimit }),
-    ...build.computeBudgetInstructions.map(toInstruction),
-    ...build.setupInstructions.map(toInstruction),
+    ...parts.computeBudget,
+    ...parts.setup,
     beginTradeIx(guard, o.minimumOutput),
-    toInstruction(build.swapInstruction),
+    ...parts.swap,
     finalizeTradeIx(guard),
-    ...(build.cleanupInstruction ? [toInstruction(build.cleanupInstruction)] : []),
-    ...build.otherInstructions.map(toInstruction),
-    ...(build.tipInstruction ? [toInstruction(build.tipInstruction)] : []),
+    ...parts.cleanup,
   ];
   const message = new TransactionMessage({ payerKey: guard.user, recentBlockhash: o.recentBlockhash, instructions }).compileToV0Message(
-    lookupTables(build)
+    parts.lookupTables
   );
   const tx = new VersionedTransaction(message);
   try {

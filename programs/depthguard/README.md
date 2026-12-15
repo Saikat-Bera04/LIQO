@@ -29,6 +29,7 @@ to any public cluster.
 | Composition with a real Jupiter `/build` route on a mainnet fork | 4 passing (see below) |
 | Backend guarded flow (order → sign → submit → receipt) on a mainnet fork | Passing (`apps/backend`, `pnpm e2e:guard-fork`) |
 | Devnet deployment | **Done** 2026-12-15, slot 533360546. The same 27 tests pass against it. |
+| Real guarded DEX swaps on devnet (Orca Whirlpool, via the backend and the web app) | Done; see `apps/backend/README.md` |
 | Mainnet deployment / real mainnet guarded swap | **Not done.** Jupiter routes exist only on mainnet, so guarded swaps in the app stay unavailable until then. |
 
 ## Instructions

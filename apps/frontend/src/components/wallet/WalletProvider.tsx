@@ -1,43 +1,68 @@
 'use client';
 
-import { useEffect } from 'react';
-import { getPhantomProvider } from '@/lib/solana';
+import { useEffect, useMemo } from 'react';
+import {
+  ConnectionProvider,
+  WalletProvider as AdapterWalletProvider,
+  useConnection,
+  useWallet as useAdapterWallet,
+} from '@solana/wallet-adapter-react';
+import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
+import '@solana/wallet-adapter-react-ui/styles.css';
+import { NETWORKS } from '@/lib/networks';
+import { fetchSolBalance } from '@/lib/solana';
+import { useNetworkStore } from '@/stores/network.store';
 import { useWalletStore } from '@/stores/wallet.store';
 
+/**
+ * Solana wallet adapter. Wallets are discovered through the Wallet Standard
+ * (Phantom, Solflare, Backpack, …), so no wallet-specific adapters are listed.
+ * The wallet only signs; the app never holds keys.
+ */
 export function WalletProvider({ children }: { children: React.ReactNode }) {
-  const { setPhantomAvailable, setConnected, disconnectState } = useWalletStore();
+  const cluster = useNetworkStore((s) => s.cluster);
+  useEffect(() => {
+    void useNetworkStore.persist.rehydrate();
+  }, []);
+  const endpoint = NETWORKS[cluster].rpcUrl;
+  const wallets = useMemo(() => [], []);
+  const setWalletError = useWalletStore((s) => s.setWalletError);
+
+  return (
+    <ConnectionProvider endpoint={endpoint}>
+      <AdapterWalletProvider wallets={wallets} autoConnect onError={(e) => setWalletError(e.message || e.name)}>
+        <WalletModalProvider>
+          <BalanceSync />
+          {children}
+        </WalletModalProvider>
+      </AdapterWalletProvider>
+    </ConnectionProvider>
+  );
+}
+
+/** Keeps the SOL balance of the connected wallet on the selected cluster in the wallet store. */
+function BalanceSync() {
+  const { connection } = useConnection();
+  const { publicKey } = useAdapterWallet();
+  const { setSolBalance } = useWalletStore();
+  const address = publicKey?.toBase58() ?? null;
 
   useEffect(() => {
-    const provider = getPhantomProvider();
-    setPhantomAvailable(Boolean(provider));
-
-    if (!provider) return;
-
-    if (provider.isConnected && provider.publicKey) {
-      setConnected(true, provider.publicKey.toBase58());
-    }
-
-    const handleAccountChanged = (newPublicKey: unknown) => {
-      const pk = newPublicKey as { toBase58?: () => string } | null;
-      if (pk && typeof pk.toBase58 === 'function') {
-        setConnected(true, pk.toBase58());
-      } else {
-        disconnectState();
-      }
-    };
-
-    const handleDisconnect = () => {
-      disconnectState();
-    };
-
-    provider.on?.('accountChanged', handleAccountChanged);
-    provider.on?.('disconnect', handleDisconnect);
-
+    setSolBalance(null);
+    if (!address) return;
+    let cancelled = false;
+    const load = () =>
+      fetchSolBalance(connection, address).then(
+        (sol) => !cancelled && setSolBalance(sol),
+        () => !cancelled && setSolBalance(null)
+      );
+    void load();
+    const id = setInterval(load, 20_000);
     return () => {
-      provider.removeListener?.('accountChanged', handleAccountChanged);
-      provider.removeListener?.('disconnect', handleDisconnect);
+      cancelled = true;
+      clearInterval(id);
     };
-  }, [disconnectState, setConnected, setPhantomAvailable]);
+  }, [address, connection, setSolBalance]);
 
-  return <>{children}</>;
+  return null;
 }

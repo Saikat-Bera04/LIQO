@@ -1,89 +1,38 @@
 'use client';
 
 import { useCallback } from 'react';
-import { fetchSolBalance, fetchSplTokenBalance, getPhantomProvider } from '@/lib/solana';
+import { useWallet as useAdapterWallet } from '@solana/wallet-adapter-react';
+import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { useWalletStore } from '@/stores/wallet.store';
 
+/** The connected wallet (any Wallet Standard wallet) and its SOL balance on the selected cluster. */
 export function useWallet() {
-  const {
-    connected,
-    connecting,
-    publicKey,
-    solBalance,
-    tokenBalances,
-    walletError,
-    phantomAvailable,
-    setConnected,
-    setConnecting,
-    setSolBalance,
-    setTokenBalance,
-    setWalletError,
-    disconnectState,
-  } = useWalletStore();
+  const adapter = useAdapterWallet();
+  const { setVisible } = useWalletModal();
+  const { solBalance, walletError, setWalletError } = useWalletStore();
 
-  const refreshBalances = useCallback(
-    async (address: string, mints: string[] = []) => {
-      try {
-        const sol = await fetchSolBalance(address);
-        setSolBalance(sol);
-      } catch {
-        setSolBalance(null);
-      }
-      for (const mint of mints) {
-        try {
-          const bal = await fetchSplTokenBalance(address, mint);
-          setTokenBalance(mint, bal);
-        } catch {
-          // Non-fatal if RPC rate-limits individual token lookup
-        }
-      }
-    },
-    [setSolBalance, setTokenBalance]
-  );
-
-  const connect = useCallback(async () => {
-    const provider = getPhantomProvider();
-    if (!provider) {
-      setWalletError('Phantom wallet extension not detected in this browser.');
-      return;
-    }
-
-    setConnecting(true);
+  const connect = useCallback(() => {
     setWalletError(null);
-    try {
-      const resp = await provider.connect();
-      const address = resp.publicKey.toBase58();
-      setConnected(true, address);
-      await refreshBalances(address);
-    } catch (err) {
-      setWalletError(
-        err instanceof Error ? err.message : 'Wallet connection rejected.'
-      );
-    } finally {
-      setConnecting(false);
-    }
-  }, [refreshBalances, setConnected, setConnecting, setWalletError]);
-
+    setVisible(true);
+  }, [setVisible, setWalletError]);
   const disconnect = useCallback(async () => {
-    const provider = getPhantomProvider();
     try {
-      await provider?.disconnect();
+      await adapter.disconnect();
     } catch {
-      // Clear local state regardless
+      // The adapter clears its state regardless.
     }
-    disconnectState();
-  }, [disconnectState]);
+  }, [adapter]);
 
   return {
-    connected,
-    connecting,
-    publicKey,
+    connected: adapter.connected,
+    connecting: adapter.connecting,
+    publicKey: adapter.publicKey?.toBase58() ?? null,
+    walletName: adapter.wallet?.adapter.name ?? null,
+    walletIcon: adapter.wallet?.adapter.icon ?? null,
+    signTransaction: adapter.signTransaction,
     solBalance,
-    tokenBalances,
     walletError,
-    phantomAvailable,
     connect,
     disconnect,
-    refreshBalances,
   };
 }

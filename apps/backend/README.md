@@ -36,10 +36,10 @@ Node ≥ 20. The backend runs on its own and has no runtime dependency on other 
 | GET | `/api/pools/:address` | Pool detail |
 | GET | `/api/analytics/:mint?timeframe=&aggregate=&window=` | Volatility (with rolling series), reference price, concentration, recent trades |
 | POST | `/api/risk/analyze` | Risk score for a proposed swap `{inputMint, outputMint, amount, slippageBps?}` |
-| POST | `/api/trade/quote` | Jupiter quote only (nothing to sign) |
+| POST | `/api/trade/quote` | Quote only (nothing to sign). `cluster: "devnet"` quotes Orca's devnet pool instead of Jupiter |
 | POST | `/api/trade/order` | Quote plus unsigned transaction for `taker` |
 | POST | `/api/trade/execute` | Relay a transaction the user has signed `{signedTransaction, requestId}` |
-| POST | `/api/trade/guarded-order` | Jupiter `/build` route wrapped in DepthGuard `begin_trade`/`finalize_trade`, unsigned. Same body as `/order` |
+| POST | `/api/trade/guarded-order` | Route wrapped in DepthGuard `begin_trade`/`finalize_trade`, unsigned. Body as `/order` plus `cluster` (`mainnet` default, or `devnet`) |
 | POST | `/api/trade/guarded-submit` | Send a signed guarded transaction `{signedTransaction, requestId}` |
 | POST | `/api/trade/receipt` | On-chain verification `{signature, owner, inputMint, outputMint, requestId?, quotedOutAmount?, minOutAmount?}` |
 
@@ -76,7 +76,9 @@ Jupiter's `/execute` refuses transactions it did not build, so guarded swaps tak
 3. `POST /api/trade/guarded-submit` sends the transaction over RPC **only if its message is byte-identical to the one issued**; otherwise it returns `400 TRANSACTION_MISMATCH`. Each order can be sent once. A preflight rejection allows a retry; an ambiguous failure blocks resubmission until a receipt has been checked.
 4. `POST /api/trade/receipt` with the `dg-` requestId also requires DepthGuard's on-chain `ExecutionReceipt` event for that trade id, read from the program's self-CPI. Without it the status is `failed`: "not a protected execution". `receipt.guard` carries the decoded event.
 
-`GET /api/health` reports `integrations.depthguard.deployed`, and the frontend offers guarded mode only when it is `true`. Jupiter routes exist only on mainnet, so guarded swaps need the program deployed on mainnet. Today it is deployed only on devnet.
+**Devnet.** Jupiter has no devnet routing. With `cluster: "devnet"`, quotes and guarded orders use Orca's Whirlpool program on its devnet SOL/devUSDC pool (`3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt`); devUSDC is Orca's test token. The transaction is sent and verified through `DEVNET_RPC_URL`, and the guard is identical. Devnet is guarded-only. `pnpm e2e:guard-devnet` makes two real guarded devnet swaps (SOL→devUSDC→SOL) with a local devnet keypair.
+
+`GET /api/health` reports `integrations.depthguard.{mainnet,devnet}.deployed`, and the frontend offers guarded mode only when it is `true`. Jupiter routes exist only on mainnet, so guarded swaps need the program deployed on mainnet. Today it is deployed only on devnet.
 
 `/execute` is the one route not in the original spec. It exists so the Jupiter key stays server-side and duplicate submissions can be blocked.
 
@@ -170,5 +172,6 @@ Default normalization bands:
 | Jupiter `/order` with taker | ⚠️ Live error path tested (unfunded wallet → `Insufficient funds`). The buildable path is tested only against a **synthetic** fixture, because a live run needs a funded wallet. |
 | Jupiter `/execute` | ⚠️ Live error response recorded (decode failure). Not yet tested with a real signed transaction. |
 | Solana RPC (health, balances, statuses, v1 `getTransaction`, receipt) | ✅ Tested live on public mainnet RPC and on Helius. |
+| Orca devnet + DepthGuard (guarded flow, devnet) | ✅ Real devnet transactions, 2026-12-15. Through the API: SOL→devUSDC (received 223854 ≥ 221615) and devUSDC→SOL (4980025 ≥ 4930224). Through the browser UI with a Wallet Standard test wallet: `4ajuEszYS1QwCRYK7Ws8xFnFfYQjT3foPrGjVB8p49d9AGdjDtJhQnCUoWrRZq5Yvi2LBdMPnS1fLv2eY1RqXBwq` (BeginTrade → Orca SwapV2 → FinalizeTrade). |
 | Jupiter `/build` + DepthGuard (guarded flow) | ✅ End-to-end on a mainnet fork (`pnpm e2e:guard-fork`): a 4-hop Whirlpool route, 1159-byte transaction, received 562879 ≥ minimum 557251 per the on-chain receipt; a modified transaction and a resubmission were both refused. ❌ Not run on mainnet: the program is not deployed there. |
 | CoinGecko Onchain API | ✅ Tested live with a demo key (`pnpm test:live`). |

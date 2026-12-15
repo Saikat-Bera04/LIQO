@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
+import { NetworkSwitch } from '@/components/wallet/NetworkSwitch';
 import { WalletConnect } from '@/components/wallet/WalletConnect';
 import { Navigation } from './Navigation';
 
@@ -33,6 +34,7 @@ export function Topbar({ onOpenSidebar }: TopbarProps) {
         <div className="hidden md:flex lg:hidden">
           <Navigation compact />
         </div>
+        <NetworkSwitch />
         <WalletConnect />
       </div>
     </header>

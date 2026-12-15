@@ -16,6 +16,7 @@ export function ExecutionReceipt({ trade }: { trade: LocalTradeRecord | null }) 
             inputMint: trade.inputMint,
             outputMint: trade.outputMint,
             requestId: trade.requestId,
+            cluster: trade.cluster ?? 'mainnet',
           })
       : null,
     trade?.signature ?? 'none'
@@ -60,7 +61,7 @@ export function ExecutionReceipt({ trade }: { trade: LocalTradeRecord | null }) 
         <div className="flex justify-between py-2">
           <dt className="text-[#0D0D0C]/60">Solana Explorer</dt>
           <dd>
-            <a href={getExplorerTxUrl(trade.signature)} target="_blank" rel="noreferrer" className="underline">
+            <a href={getExplorerTxUrl(trade.signature, trade.cluster)} target="_blank" rel="noreferrer" className="underline">
               {trade.signature.slice(0, 14)}…
             </a>
           </dd>

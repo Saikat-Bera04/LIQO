@@ -11,12 +11,15 @@
     "test": "vitest run",
     "clean": "rm -rf dist",
     "test:live": "LIVE_TESTS=1 vitest run",
-    "e2e:guard-fork": "tsx scripts/guard-fork-e2e.ts"
+    "e2e:guard-fork": "tsx scripts/guard-fork-e2e.ts",
+    "e2e:guard-devnet": "tsx scripts/guard-devnet-e2e.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^13.0.1",
     "@fastify/rate-limit": "^11.3.0",
+    "@orca-so/whirlpools": "^8.0.1",
+    "@solana/kit": "^5.5.1",
     "@solana/web3.js": "^1.99.0",
     "bs58": "^6.0.0",
     "decimal.js": "^10.6.0",

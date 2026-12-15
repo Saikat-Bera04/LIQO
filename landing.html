@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIQO — in your terms</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --u: min(calc(100vw / 1440), calc(100vh / 960));
+      --ink: #0D0D0C;
+      --ink-secondary: rgba(13, 13, 12, 0.56);
+      --ink-hint: rgba(13, 13, 12, 0.42);
+      --cream: #FBF6EF;
+      --hairline: rgba(13, 13, 12, 0.09);
+      --font-sans: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+    }
+
+    .page {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--cream);
+    }
+
+    /* ── HERO PANEL (top 75%) ── */
+    .hero-panel {
+      position: relative;
+      flex: 0 0 75%;
+      width: 100%;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .gradient-stack {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .grad-layer {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transform: scale(1.08);
+      will-change: opacity, transform;
+    }
+
+    /* Message: lemon cream */
+    .grad-layer[data-word="message"] {
+      background:
+        radial-gradient(62% 68% at 86% 76%, rgba(246, 222, 104, 0.92) 0%, rgba(246, 222, 104, 0) 70%),
+        radial-gradient(54% 48% at 32% 105%, rgba(246, 222, 104, 0.58) 0%, rgba(246, 222, 104, 0) 72%),
+        linear-gradient(180deg, #F2ECDF 0%, #F4EBC6 100%);
+    }
+
+    /* Browse: peach and apricot */
+    .grad-layer[data-word="browse"] {
+      background:
+        radial-gradient(62% 68% at 86% 76%, rgba(249, 150, 84, 0.92) 0%, rgba(249, 150, 84, 0) 70%),
+        radial-gradient(54% 48% at 32% 105%, rgba(249, 150, 84, 0.58) 0%, rgba(249, 150, 84, 0) 72%),
+        linear-gradient(180deg, #F8DCC7 0%, #F9CBA9 100%);
+    }
+
+    /* Transact: warm sage mint */
+    .grad-layer[data-word="transact"] {
+      background:
+        radial-gradient(62% 68% at 86% 76%, rgba(150, 206, 150, 0.92) 0%, rgba(150, 206, 150, 0) 70%),
+        radial-gradient(54% 48% at 32% 105%, rgba(150, 206, 150, 0.58) 0%, rgba(150, 206, 150, 0) 72%),
+        linear-gradient(180deg, #E9EBE0 0%, #DFE9D4 100%);
+    }
+
+    /* Build web: rose lilac */
+    .grad-layer[data-word="build"] {
+      background:
+        radial-gradient(62% 68% at 86% 76%, rgba(222, 150, 200, 0.92) 0%, rgba(222, 150, 200, 0) 70%),
+        radial-gradient(54% 48% at 32% 105%, rgba(222, 150, 200, 0.58) 0%, rgba(222, 150, 200, 0) 72%),
+        linear-gradient(180deg, #F0E4E6 0%, #ECD6E2 100%);
+    }
+
+    /* SVG fractal-noise grain */
+    .grain-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      opacity: 0.18;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.85'/%3E%3C/svg%3E");
+      background-size: 220px 220px;
+    }
+
+    /* ── NAV (80u) ── */
+    .nav {
+      position: relative;
+      z-index: 2;
+      height: calc(80 * var(--u));
+      width: 100%;
+      padding: 0 calc(40 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 600;
+      font-size: calc(25 * var(--u));
+      letter-spacing: -0.025em;
+    }
+
+    .brand-dot {
+      width: calc(13 * var(--u));
+      height: calc(13 * var(--u));
+      border-radius: 999px;
+      background: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: calc(42 * var(--u));
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: calc(42 * var(--u));
+      list-style: none;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(6 * var(--u));
+      text-decoration: none;
+      color: var(--ink);
+      font-size: calc(17 * var(--u));
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      transition: opacity 0.2s ease;
+    }
+
+    .nav-link:hover {
+      opacity: 0.65;
+    }
+
+    .nav-chevron {
+      width: calc(11 * var(--u));
+      height: calc(11 * var(--u));
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none;
+      opacity: 0.7;
+    }
+
+    .join-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: calc(48 * var(--u));
+      padding: 0 calc(22 * var(--u));
+      border-radius: calc(7 * var(--u));
+      border: 1.4px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: calc(16.5 * var(--u));
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    .join-btn:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+
+    /* ── HERO CONTENT ── */
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: calc(100% - 80 * var(--u));
+    }
+
+    .headline {
+      position: absolute;
+      left: calc(112 * var(--u));
+      top: calc(110 * var(--u)); /* 190u from top of viewport minus 80u nav */
+      font-size: calc(172 * var(--u));
+      line-height: 0.86;
+      letter-spacing: -0.032em;
+      font-weight: 500;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    .headline-line-1 {
+      position: relative;
+      height: 0.92em;
+      display: flex;
+      align-items: center;
+    }
+
+    .word-slot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.16em;
+      white-space: nowrap;
+      opacity: 0;
+      will-change: transform, opacity, filter;
+      pointer-events: none;
+    }
+
+    .icon-wrap {
+      position: relative;
+      width: 1.02em;
+      height: 1.02em;
+      flex-shrink: 0;
+      isolation: isolate;
+      will-change: transform;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      filter: grayscale(1) brightness(1.1) contrast(1.08);
+    }
+
+    .icon-tint {
+      position: absolute;
+      inset: 0;
+      background: var(--tint);
+      mix-blend-mode: color;
+      -webkit-mask: var(--mask) center / contain no-repeat;
+      mask: var(--mask) center / contain no-repeat;
+      pointer-events: none;
+    }
+
+    .headline-line-2 {
+      display: block;
+      margin-top: 0.04em;
+    }
+
+    /* ── ACTION ROW (top 578u from viewport = 498u from hero-inner) ── */
+    .action-row {
+      position: absolute;
+      left: calc(112 * var(--u));
+      top: calc(498 * var(--u));
+      display: flex;
+      align-items: center;
+      gap: calc(32 * var(--u));
+    }
+
+    .store-buttons {
+      display: flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+    }
+
+    .store-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      height: calc(58 * var(--u));
+      padding: 0 calc(22 * var(--u));
+      border-radius: calc(10 * var(--u));
+      border: 1.4px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: calc(17 * var(--u));
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .store-btn:hover,
+    .store-btn.is-active {
+      background: var(--ink);
+      color: var(--cream);
+    }
+
+    .store-glyph {
+      width: calc(20 * var(--u));
+      height: calc(20 * var(--u));
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .hero-caption {
+      font-size: calc(18.5 * var(--u));
+      line-height: 1.38;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      letter-spacing: -0.01em;
+    }
+
+    /* ── STATS STRIP (bottom 25%) ── */
+    .stats-strip {
+      position: relative;
+      flex: 1 1 25%;
+      width: 100%;
+      background: var(--cream);
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      padding: calc(12 * var(--u)) calc(64 * var(--u)) 0;
+    }
+
+    .notch-svg {
+      position: absolute;
+      left: 0;
+      bottom: 100%;
+      width: 100%;
+      height: calc(62 * var(--u));
+      display: block;
+      pointer-events: none;
+    }
+
+    .scroll-hint {
+      position: absolute;
+      right: calc(44 * var(--u));
+      top: calc(-34 * var(--u));
+      font-size: calc(15 * var(--u));
+      font-weight: 500;
+      color: var(--ink-hint);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .strip-inner {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(32 * var(--u));
+    }
+
+    .strip-lead {
+      font-size: calc(29 * var(--u));
+      line-height: 1.12;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: flex-start;
+      gap: calc(72 * var(--u));
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: calc(6 * var(--u));
+    }
+
+    .stat-value {
+      font-size: calc(54 * var(--u));
+      line-height: 1;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+
+    .stat-label {
+      font-size: calc(16.5 * var(--u));
+      line-height: 1.25;
+      font-weight: 400;
+      color: var(--ink-secondary);
+    }
+
+    .sprout-svg {
+      width: calc(46 * var(--u));
+      height: calc(46 * var(--u));
+      stroke: var(--ink);
+      fill: none;
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.72;
+      flex-shrink: 0;
+    }
+
+    /* ── PHONES (<= 760px) ── */
+    @media (max-width: 760px) {
+      html, body {
+        overflow-x: hidden;
+        overflow-y: auto;
+        height: auto;
+      }
+
+      .page {
+        min-height: 100svh;
+        height: auto;
+      }
+
+      .hero-panel {
+        flex: none;
+        min-height: 76svh;
+        padding-bottom: 56px;
+      }
+
+      .nav {
+        height: 64px;
+        padding: 0 20px;
+      }
+
+      .brand {
+        font-size: 20px;
+        gap: 8px;
+      }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+      }
+
+      .nav-links {
+        display: none;
+      }
+
+      .join-btn {
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+
+      .hero-inner {
+        height: auto;
+        padding: 44px 20px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 36px;
+      }
+
+      .headline {
+        position: static;
+        font-size: clamp(52px, 15.5vw, 88px);
+        line-height: 0.9;
+      }
+
+      .action-row {
+        position: static;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+      }
+
+      .store-buttons {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .store-btn {
+        height: 48px;
+        padding: 0 18px;
+        border-radius: 9px;
+        font-size: 15px;
+        gap: 8px;
+      }
+
+      .store-glyph {
+        width: 18px;
+        height: 18px;
+      }
+
+      .hero-caption {
+        font-size: 15px;
+        line-height: 1.42;
+      }
+
+      .hero-caption br {
+        display: none;
+      }
+
+      .stats-strip {
+        flex: none;
+        padding: 28px 20px 36px;
+      }
+
+      .notch-svg {
+        height: 28px;
+      }
+
+      .scroll-hint {
+        display: none;
+      }
+
+      .strip-inner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 24px;
+        position: relative;
+      }
+
+      .strip-lead {
+        font-size: 22px;
+      }
+
+      .stats-group {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px 16px;
+      }
+
+      .stat-value {
+        font-size: 32px;
+      }
+
+      .stat-label {
+        font-size: 13px;
+      }
+
+      .sprout-svg {
+        position: absolute;
+        right: 0;
+        bottom: 4px;
+        width: 36px;
+        height: 36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero-panel" aria-label="LIQO Hero">
+      <div class="gradient-stack" aria-hidden="true">
+        <div class="grad-layer" data-word="message"></div>
+        <div class="grad-layer" data-word="browse"></div>
+        <div class="grad-layer" data-word="transact"></div>
+        <div class="grad-layer" data-word="build"></div>
+      </div>
+      <div class="grain-overlay" aria-hidden="true"></div>
+
+      <header class="nav">
+        <a href="#" class="brand" aria-label="LIQO home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>liqo</span>
+        </a>
+        <div class="nav-right">
+          <ul class="nav-links">
+            <li>
+              <a href="#products" class="nav-link">
+                <span>Products</span>
+                <svg class="nav-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M2.5 4.5L6 8l3.5-3.5" />
+                </svg>
+              </a>
+            </li>
+            <li>
+              <a href="#company" class="nav-link">
+                <span>Company</span>
+                <svg class="nav-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M2.5 4.5L6 8l3.5-3.5" />
+                </svg>
+              </a>
+            </li>
+            <li>
+              <a href="#docs" class="nav-link">
+                <span>Docs</span>
+                <svg class="nav-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M2.5 4.5L6 8l3.5-3.5" />
+                </svg>
+              </a>
+            </li>
+          </ul>
+          <a href="#join" class="join-btn">Join LIQO</a>
+        </div>
+      </header>
+
+      <div class="hero-inner">
+        <h1 class="headline">
+          <span class="headline-line-1" aria-live="polite">
+            <!-- Message -->
+            <span class="word-slot" data-index="0">
+              <span class="icon-wrap" style="--tint:#E9C22E; --mask:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/83de7c35-dd91-4e56-bfb8-0ffafc83d0e0.webp');">
+                <img class="icon-img" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/83de7c35-dd91-4e56-bfb8-0ffafc83d0e0.webp" alt="" width="320" height="320" />
+                <span class="icon-tint" aria-hidden="true"></span>
+              </span>
+              <span>Message</span>
+            </span>
+
+            <!-- Browse -->
+            <span class="word-slot" data-index="1">
+              <span class="icon-wrap" style="--tint:#F2772F; --mask:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/4d952211-0474-48cc-af48-58f68b3b7525.webp');">
+                <img class="icon-img" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/4d952211-0474-48cc-af48-58f68b3b7525.webp" alt="" width="320" height="320" />
+                <span class="icon-tint" aria-hidden="true"></span>
+              </span>
+              <span>Browse</span>
+            </span>
+
+            <!-- Transact -->
+            <span class="word-slot" data-index="2">
+              <span class="icon-wrap" style="--tint:#3FB874; --mask:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/e2e91fca-5b3f-4e0e-a437-8a581592e407.webp');">
+                <img class="icon-img" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/e2e91fca-5b3f-4e0e-a437-8a581592e407.webp" alt="" width="320" height="320" />
+                <span class="icon-tint" aria-hidden="true"></span>
+              </span>
+              <span>Transact</span>
+            </span>
+
+            <!-- Build web -->
+            <span class="word-slot" data-index="3">
+              <span class="icon-wrap" style="--tint:#C564C4; --mask:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6b32bb47-4ad6-4938-a637-c997b373c68b.webp');">
+                <img class="icon-img" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6b32bb47-4ad6-4938-a637-c997b373c68b.webp" alt="" width="320" height="320" />
+                <span class="icon-tint" aria-hidden="true"></span>
+              </span>
+              <span>Build web</span>
+            </span>
+          </span>
+          <span class="headline-line-2">in your terms</span>
+        </h1>
+
+        <div class="action-row">
+          <div class="store-buttons">
+            <a href="#app-store" class="store-btn" id="app-store-btn">
+              <!-- Neutral fruit line icon -->
+              <svg class="store-glyph" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 7.5c1.5-2.5 4.5-2.5 5.5 0 1 2.2.2 6.8-1.8 9.7-1.1 1.6-2.3 2.3-3.7 2.3s-2.6-.7-3.7-2.3c-2-2.9-2.8-7.5-1.8-9.7 1-2.5 4-2.5 5.5 0z" />
+                <path d="M12 7.5c0-2 1.2-3.5 3-4" />
+              </svg>
+              <span>App Store</span>
+            </a>
+            <a href="#google-play" class="store-btn">
+              <!-- Neutral play-triangle line icon -->
+              <svg class="store-glyph" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="7,4.5 19.5,12 7,19.5" />
+              </svg>
+              <span>Google Play</span>
+            </a>
+          </div>
+          <p class="hero-caption">
+            LIQO is a secure messaging app, crypto wallet, and<br />
+            Web3 browser built with state of the art technology.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="LIQO ecosystem metrics">
+      <svg class="notch-svg" viewBox="0 0 1440 62" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          d="M0 62 H1062 C1092 62 1098 54 1116 34 C1138 9 1146 1 1178 1 H1440 V62 Z"
+          fill="#FBF6EF"
+        />
+      </svg>
+
+      <div class="scroll-hint">↓ Scroll to learn more</div>
+
+      <div class="strip-inner">
+        <p class="strip-lead">
+          Nothing great is<br />made alone
+        </p>
+
+        <div class="stats-group">
+          <div class="stat-item">
+            <span class="stat-value">11.5M+</span>
+            <span class="stat-label">Active accounts</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">$0.0002</span>
+            <span class="stat-label">Average cost per transaction</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">80+</span>
+            <span class="stat-label">Dapps integrations</span>
+          </div>
+        </div>
+
+        <!-- Thin line-art sprout -->
+        <svg class="sprout-svg" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M12 40 H36" />
+          <path d="M24 40 V19" />
+          <path d="M24 26 C18 26 14 22 14 16 C20 16 24 20 24 26 Z" />
+          <path d="M24 22 C30 22 34 18 34 12 C28 12 24 16 24 22 Z" />
+        </svg>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const SLOT_MS = 1750;
+      const ENTER_MS = 500;
+      const ICON_DELAY_MS = 60;
+      const LEAVE_MS = 420;
+      const CROSSFADE_MS = 770;
+      const CYCLE_MS = SLOT_MS * 4;
+
+      const slots = Array.from(document.querySelectorAll('.word-slot'));
+      const iconWraps = slots.map((s) => s.querySelector('.icon-wrap'));
+      const gradLayers = Array.from(document.querySelectorAll('.grad-layer'));
+      const appStoreBtn = document.getElementById('app-store-btn');
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      // Single master Web Animation clock (1 hour duration) so frame-by-frame recorders can seek currentTime
+      const clock = document.documentElement.animate(
+        [{ opacity: 1 }, { opacity: 1 }],
+        { duration: 3600000, iterations: Infinity }
+      );
+
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInCubic = (t) => t * t * t;
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+      function renderStillBrowse() {
+        slots.forEach((slot, i) => {
+          const active = i === 1;
+          slot.style.opacity = active ? '1' : '0';
+          slot.style.transform = 'translateY(0em) scale(1)';
+          slot.style.filter = 'blur(0px)';
+          iconWraps[i].style.transform = 'translateY(0em) scale(1) rotate(0deg)';
+        });
+        gradLayers.forEach((layer, i) => {
+          layer.style.opacity = i === 1 ? '1' : '0';
+          layer.style.transform = 'scale(1.08)';
+        });
+        appStoreBtn.classList.remove('is-active');
+      }
+
+      function renderAt(tMs) {
+        if (reducedMotion.matches) {
+          renderStillBrowse();
+          return;
+        }
+
+        const cycleTime = ((tMs % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
+        const activeIdx = Math.floor(cycleTime / SLOT_MS);
+        const localT = cycleTime - activeIdx * SLOT_MS;
+
+        // 1. Word & icon enter/leave + gentle idle bob
+        slots.forEach((slot, i) => {
+          if (i !== activeIdx) {
+            slot.style.opacity = '0';
+            return;
+          }
+
+          let opacity = 1;
+          let yEm = 0;
+          let blurPx = 0;
+          let scale = 1;
+
+          // Enter over first 0.5s
+          if (localT < ENTER_MS) {
+            const p = easeOutCubic(clamp01(localT / ENTER_MS));
+            opacity = p;
+            yEm = 0.32 * (1 - p);
+            blurPx = 10 * (1 - p);
+            scale = 0.96 + 0.04 * p;
+          }
+          // Leave over last 0.42s
+          else if (localT > SLOT_MS - LEAVE_MS) {
+            const p = easeInCubic(clamp01((localT - (SLOT_MS - LEAVE_MS)) / LEAVE_MS));
+            opacity = 1 - p;
+            yEm = -0.16 * p;
+            blurPx = 8 * p;
+          }
+
+          slot.style.opacity = opacity.toFixed(4);
+          slot.style.transform = `translateY(${yEm.toFixed(4)}em) scale(${scale.toFixed(4)})`;
+          slot.style.filter = `blur(${blurPx.toFixed(2)}px)`;
+
+          // Icon follows 60ms later, scaling 0.7->1 and untwisting -14deg->0deg + gentle idle float
+          const iconEnterP = easeOutCubic(
+            clamp01((localT - ICON_DELAY_MS) / (ENTER_MS - ICON_DELAY_MS))
+          );
+          const iconScale = 0.7 + 0.3 * iconEnterP;
+          const untwistDeg = -14 * (1 - iconEnterP);
+          const bobPhase = (tMs / 1000) * 1.9 + i * 1.3;
+          const bobY = Math.sin(bobPhase) * 0.028;
+          const bobRot = Math.cos(bobPhase * 0.85) * 3;
+
+          iconWraps[i].style.transform =
+            `translateY(${bobY.toFixed(4)}em) scale(${iconScale.toFixed(4)}) rotate(${(untwistDeg + bobRot).toFixed(2)}deg)`;
+        });
+
+        // 2. Panel colour crossfade over 0.77s straddling each word change
+        const halfFade = CROSSFADE_MS / 2;
+        const weights = [0, 0, 0, 0];
+
+        if (localT < halfFade && tMs >= halfFade) {
+          const prevIdx = (activeIdx + 3) % 4;
+          const p = clamp01((localT + halfFade) / CROSSFADE_MS);
+          weights[prevIdx] = 1 - p;
+          weights[activeIdx] = p;
+        } else if (localT > SLOT_MS - halfFade) {
+          const nextIdx = (activeIdx + 1) % 4;
+          const p = clamp01((localT - (SLOT_MS - halfFade)) / CROSSFADE_MS);
+          weights[activeIdx] = 1 - p;
+          weights[nextIdx] = p;
+        } else {
+          weights[activeIdx] = 1;
+        }
+
+        const driftSec = tMs / 1000;
+        gradLayers.forEach((layer, i) => {
+          layer.style.opacity = weights[i].toFixed(4);
+          const dx = Math.sin(driftSec * 0.35 + i * 1.1) * 2.2;
+          const dy = Math.cos(driftSec * 0.28 + i * 1.5) * 1.6;
+          layer.style.transform = `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%) scale(1.08)`;
+        });
+
+        // 3. App Store button flashes black while "Build web" holds
+        const isBuildHold =
+          activeIdx === 3 && localT >= ENTER_MS * 0.7 && localT <= SLOT_MS - LEAVE_MS * 0.7;
+        appStoreBtn.classList.toggle('is-active', isBuildHold);
+      }
+
+      function tick() {
+        const current = typeof clock.currentTime === 'number' ? clock.currentTime : 0;
+        renderAt(current);
+        requestAnimationFrame(tick);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clock.pause();
+        } else {
+          clock.play();
+        }
+      });
+
+      reducedMotion.addEventListener('change', () => {
+        const current = typeof clock.currentTime === 'number' ? clock.currentTime : 0;
+        renderAt(current);
+      });
+
+      // Expose clock for deterministic frame-by-frame capture if needed
+      window.__liqoClock = clock;
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

@@ -1,6 +1,16 @@
+export type DataStatus = 'live' | 'cached' | 'simulated' | 'unavailable';
+
 export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
 
 export type TradeStatus = 'PENDING' | 'FINALIZED' | 'CANCELLED' | 'FAILED';
+
+export interface DataProvenance {
+  status: DataStatus;
+  source: string;
+  fetchedAt: string | null;
+  stale: boolean;
+  note?: string;
+}
 
 export interface TokenInfo {
   mint: string;
@@ -21,6 +31,7 @@ export interface MarketSummary {
   tvlUsd: number;
   riskLevel: RiskLevel;
   riskScore: number;
+  provenance: DataProvenance;
 }
 
 export interface PoolDepthMetric {
@@ -31,7 +42,7 @@ export interface PoolDepthMetric {
   bidDepth2PctUsd: number;
   askDepth2PctUsd: number;
   concentrationScore: number;
-  updatedAt: string;
+  provenance: DataProvenance;
 }
 
 export interface RiskAssessment {
@@ -46,12 +57,13 @@ export interface RiskAssessment {
   level: RiskLevel;
   warnings: string[];
   recommendedMaxSizeUsd: number;
+  provenance: DataProvenance;
 }
 
 export interface GuardedQuoteRequest {
   inputMint: string;
   outputMint: string;
-  amount: string;
+  amount: string; // Integer base units string
   slippageBps: number;
 }
 
@@ -61,9 +73,11 @@ export interface GuardedQuoteResponse {
   outputMint: string;
   inAmount: string;
   outAmount: string;
+  otherAmountThreshold: string;
   estimatedPriceImpactBps: number;
-  riskAssessment: RiskAssessment;
+  riskAssessment: RiskAssessment | null;
   expiresAt: string;
+  provenance: DataProvenance;
 }
 
 export interface TradeRecord {
@@ -84,4 +98,10 @@ export interface HealthResponse {
   status: 'ok' | 'degraded';
   service: string;
   timestamp: string;
+  integrations: {
+    coingeckoConfigured: boolean;
+    heliusConfigured: boolean;
+    jupiterConfigured: boolean;
+    programId: string;
+  };
 }

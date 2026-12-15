@@ -1,10 +1,18 @@
 import type { Metadata } from 'next';
+import { Inter_Tight } from 'next/font/google';
 import '@/styles/globals.css';
-import { Navbar } from '@/components/layout/Navbar';
+import { AppShell } from '@/components/layout/AppShell';
+
+const interTight = Inter_Tight({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
-  title: 'DepthGuard | Solana Liquidity & Execution Risk',
-  description: 'Real-time liquidity depth analysis and guarded trade execution on Solana.',
+  title: 'LIQO — in your terms',
+  description:
+    'LIQO is a secure messaging app, crypto wallet, and Web3 browser built with state of the art technology.',
 };
 
 export default function RootLayout({
@@ -13,10 +21,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={interTight.className}>
       <body className="min-h-screen antialiased">
-        <Navbar />
-        <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

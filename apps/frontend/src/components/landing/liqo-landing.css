@@ -1,0 +1,714 @@
+/* ── LIQO LANDING PAGE (BELOW THE FOLD) ── */
+.liqo-landing {
+  --ink: #0D0D0C;
+  --ink-secondary: rgba(13, 13, 12, 0.58);
+  --ink-muted: rgba(13, 13, 12, 0.42);
+  --cream: #FBF6EF;
+  --cream-soft: #F5EFE4;
+  --cream-card: #FFFDF9;
+  --hairline: rgba(13, 13, 12, 0.1);
+  --hairline-strong: rgba(13, 13, 12, 0.18);
+
+  background: var(--cream);
+  color: var(--ink);
+  width: 100%;
+  overflow-x: clip;
+  scroll-behavior: smooth;
+}
+
+.liqo-container {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.liqo-section {
+  padding: 112px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.liqo-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 18px;
+}
+
+.liqo-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.liqo-section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 56px;
+}
+
+.liqo-section-title {
+  font-size: clamp(36px, 4.4vw, 64px);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 14ch;
+}
+
+.liqo-section-subtitle {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  max-width: 44ch;
+}
+
+/* ── PILLARS GRID ── */
+.liqo-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.liqo-pillar-card {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid var(--hairline);
+  background: var(--cream-card);
+  padding: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  overflow: hidden;
+  transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.liqo-pillar-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.liqo-pillar-card[data-accent='message']::before {
+  background: radial-gradient(80% 80% at 92% 12%, #F6DE68 0%, rgba(246, 222, 104, 0) 70%);
+}
+
+.liqo-pillar-card[data-accent='browse']::before {
+  background: radial-gradient(80% 80% at 92% 12%, #F99654 0%, rgba(249, 150, 84, 0) 70%);
+}
+
+.liqo-pillar-card[data-accent='transact']::before {
+  background: radial-gradient(80% 80% at 92% 12%, #96CE96 0%, rgba(150, 206, 150, 0) 70%);
+}
+
+.liqo-pillar-card[data-accent='build']::before {
+  background: radial-gradient(80% 80% at 92% 12%, #DE96C8 0%, rgba(222, 150, 200, 0) 70%);
+}
+
+.liqo-pillar-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--hairline-strong);
+  box-shadow: 0 18px 40px -24px rgba(13, 13, 12, 0.16);
+}
+
+.liqo-pillar-card:hover::before {
+  opacity: 0.42;
+}
+
+.liqo-pillar-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.liqo-pillar-index {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.liqo-pillar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: rgba(251, 246, 239, 0.85);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.liqo-pillar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.liqo-pillar-body {
+  position: relative;
+  z-index: 1;
+}
+
+.liqo-pillar-title {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.liqo-pillar-desc {
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.liqo-pillar-tags {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.liqo-tag {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--cream-soft);
+  border: 1px solid var(--hairline);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+/* ── INTERACTIVE SHOWCASE ── */
+.liqo-showcase-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: stretch;
+}
+
+.liqo-tab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.liqo-tab-btn {
+  text-align: left;
+  width: 100%;
+  padding: 22px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+
+.liqo-tab-btn:hover {
+  background: rgba(255, 253, 249, 0.7);
+  border-color: var(--hairline-strong);
+}
+
+.liqo-tab-btn.is-active {
+  background: var(--cream-card);
+  border-color: var(--ink);
+  box-shadow: 0 12px 28px -20px rgba(13, 13, 12, 0.22);
+}
+
+.liqo-tab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.liqo-tab-title {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.liqo-tab-kicker {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.liqo-tab-desc {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.liqo-preview-panel {
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid var(--hairline-strong);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  overflow: hidden;
+  min-height: 460px;
+  background: var(--cream-card);
+}
+
+.liqo-preview-bg {
+  position: absolute;
+  inset: 0;
+  opacity: 0.45;
+  pointer-events: none;
+  transition: background 0.35s ease;
+}
+
+.liqo-preview-surface {
+  position: relative;
+  z-index: 1;
+  border-radius: 16px;
+  border: 1px solid var(--hairline);
+  background: rgba(251, 246, 239, 0.92);
+  backdrop-filter: blur(8px);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.liqo-preview-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.liqo-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.liqo-preview-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.liqo-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--cream-card);
+}
+
+.liqo-preview-row-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.liqo-preview-row-sub {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.liqo-preview-row-val {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.liqo-preview-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.liqo-preview-note {
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+
+.liqo-outline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1.4px solid var(--ink);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+.liqo-outline-link:hover {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* ── SECURITY & ARCHITECTURE BENTO ── */
+.liqo-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.liqo-bento-card {
+  border-radius: 20px;
+  border: 1px solid var(--hairline);
+  background: var(--cream-card);
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.liqo-bento-stat {
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.liqo-bento-title {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+
+.liqo-bento-desc {
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+/* ── ECOSYSTEM & DOCS ── */
+.liqo-eco-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+.liqo-eco-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.liqo-eco-item {
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--hairline);
+  background: var(--cream-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.liqo-eco-name {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.liqo-eco-cat {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.liqo-code-card {
+  border-radius: 20px;
+  background: #141413;
+  color: #FBF6EF;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.liqo-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: rgba(251, 246, 239, 0.6);
+  border-bottom: 1px solid rgba(251, 246, 239, 0.12);
+  padding-bottom: 14px;
+}
+
+.liqo-code-pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #F4EBC6;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.liqo-code-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.liqo-code-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #FBF6EF;
+  color: #0D0D0C;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.liqo-code-link:hover {
+  opacity: 0.88;
+}
+
+/* ── FINAL CTA & FOOTER ── */
+.liqo-cta-section {
+  padding: 96px 0 64px;
+  border-top: 1px solid var(--hairline);
+}
+
+.liqo-cta-box {
+  position: relative;
+  border-radius: 28px;
+  border: 1px solid var(--hairline-strong);
+  padding: 64px 56px;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 70% at 88% 82%, rgba(249, 150, 84, 0.55) 0%, rgba(249, 150, 84, 0) 70%),
+    radial-gradient(50% 60% at 15% 18%, rgba(246, 222, 104, 0.52) 0%, rgba(246, 222, 104, 0) 72%),
+    linear-gradient(135deg, #F6EFE2 0%, #F7DFC7 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+}
+
+.liqo-cta-title {
+  font-size: clamp(36px, 4.6vw, 66px);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  max-width: 12ch;
+}
+
+.liqo-cta-desc {
+  margin-top: 16px;
+  font-size: 17.5px;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+  max-width: 42ch;
+}
+
+.liqo-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.liqo-solid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 15.5px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1.4px solid var(--ink);
+  transition: opacity 0.2s ease;
+}
+
+.liqo-solid-btn:hover {
+  opacity: 0.86;
+}
+
+.liqo-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1.4px solid var(--ink);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.liqo-ghost-btn:hover {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.liqo-footer {
+  padding: 40px 0 56px;
+  border-top: 1px solid var(--hairline);
+}
+
+.liqo-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.liqo-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.liqo-footer-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.liqo-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.liqo-footer-link {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.liqo-footer-link:hover {
+  color: var(--ink);
+}
+
+.liqo-footer-copy {
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 960px) {
+  .liqo-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .liqo-showcase-grid,
+  .liqo-eco-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .liqo-bento-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .liqo-cta-box {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 40px 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .liqo-container {
+    padding: 0 20px;
+  }
+
+  .liqo-section {
+    padding: 72px 0;
+  }
+
+  .liqo-pillars-grid,
+  .liqo-eco-list {
+    grid-template-columns: 1fr;
+  }
+
+  .liqo-pillar-card {
+    padding: 26px;
+  }
+
+  .liqo-preview-panel {
+    padding: 20px;
+    min-height: 0;
+  }
+
+  .liqo-preview-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

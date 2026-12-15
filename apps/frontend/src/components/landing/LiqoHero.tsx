@@ -1,0 +1,407 @@
+'use client';
+
+import type { CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
+import './liqo-hero.css';
+
+interface WordConfig {
+  id: 'message' | 'browse' | 'transact' | 'build';
+  label: string;
+  tint: string;
+  iconUrl: string;
+}
+
+const WORDS: WordConfig[] = [
+  {
+    id: 'message',
+    label: 'Message',
+    tint: '#E9C22E',
+    iconUrl:
+      'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/83de7c35-dd91-4e56-bfb8-0ffafc83d0e0.webp',
+  },
+  {
+    id: 'browse',
+    label: 'Browse',
+    tint: '#F2772F',
+    iconUrl:
+      'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/4d952211-0474-48cc-af48-58f68b3b7525.webp',
+  },
+  {
+    id: 'transact',
+    label: 'Transact',
+    tint: '#3FB874',
+    iconUrl:
+      'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/e2e91fca-5b3f-4e0e-a437-8a581592e407.webp',
+  },
+  {
+    id: 'build',
+    label: 'Build web',
+    tint: '#C564C4',
+    iconUrl:
+      'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6b32bb47-4ad6-4938-a637-c997b373c68b.webp',
+  },
+];
+
+const NAV_LINKS = [
+  { label: 'Products', href: '#products' },
+  { label: 'Company', href: '#company' },
+  { label: 'Docs', href: '#docs' },
+] as const;
+
+const STATS = [
+  { value: '11.5M+', label: 'Active accounts' },
+  { value: '$0.0002', label: 'Average cost per transaction' },
+  { value: '80+', label: 'Dapps integrations' },
+] as const;
+
+const SLOT_MS = 1750;
+const ENTER_MS = 500;
+const ICON_DELAY_MS = 60;
+const LEAVE_MS = 420;
+const CROSSFADE_MS = 770;
+const CYCLE_MS = SLOT_MS * WORDS.length;
+
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInCubic = (t: number) => t * t * t;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+declare global {
+  interface Window {
+    __liqoClock?: Animation;
+  }
+}
+
+export function LiqoHero() {
+  const slotRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const iconWrapRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const gradLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const appStoreBtnRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const clock = document.documentElement.animate(
+      [{ opacity: 1 }, { opacity: 1 }],
+      { duration: 3_600_000, iterations: Infinity }
+    );
+    window.__liqoClock = clock;
+
+    let rafId = 0;
+
+    const renderStillBrowse = () => {
+      slotRefs.current.forEach((slot, i) => {
+        if (!slot) return;
+        const active = i === 1;
+        slot.style.opacity = active ? '1' : '0';
+        slot.style.transform = 'translateY(0em) scale(1)';
+        slot.style.filter = 'blur(0px)';
+        const wrap = iconWrapRefs.current[i];
+        if (wrap) {
+          wrap.style.transform = 'translateY(0em) scale(1) rotate(0deg)';
+        }
+      });
+
+      gradLayerRefs.current.forEach((layer, i) => {
+        if (!layer) return;
+        layer.style.opacity = i === 1 ? '1' : '0';
+        layer.style.transform = 'scale(1.08)';
+      });
+
+      appStoreBtnRef.current?.classList.remove('is-active');
+    };
+
+    const renderAt = (tMs: number) => {
+      if (reducedMotion.matches) {
+        renderStillBrowse();
+        return;
+      }
+
+      const cycleTime = ((tMs % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
+      const activeIdx = Math.floor(cycleTime / SLOT_MS);
+      const localT = cycleTime - activeIdx * SLOT_MS;
+
+      slotRefs.current.forEach((slot, i) => {
+        if (!slot) return;
+        if (i !== activeIdx) {
+          slot.style.opacity = '0';
+          return;
+        }
+
+        let opacity = 1;
+        let yEm = 0;
+        let blurPx = 0;
+        let scale = 1;
+
+        if (localT < ENTER_MS) {
+          const p = easeOutCubic(clamp01(localT / ENTER_MS));
+          opacity = p;
+          yEm = 0.32 * (1 - p);
+          blurPx = 10 * (1 - p);
+          scale = 0.96 + 0.04 * p;
+        } else if (localT > SLOT_MS - LEAVE_MS) {
+          const p = easeInCubic(
+            clamp01((localT - (SLOT_MS - LEAVE_MS)) / LEAVE_MS)
+          );
+          opacity = 1 - p;
+          yEm = -0.16 * p;
+          blurPx = 8 * p;
+        }
+
+        slot.style.opacity = opacity.toFixed(4);
+        slot.style.transform = `translateY(${yEm.toFixed(4)}em) scale(${scale.toFixed(4)})`;
+        slot.style.filter = `blur(${blurPx.toFixed(2)}px)`;
+
+        const wrap = iconWrapRefs.current[i];
+        if (wrap) {
+          const iconEnterP = easeOutCubic(
+            clamp01((localT - ICON_DELAY_MS) / (ENTER_MS - ICON_DELAY_MS))
+          );
+          const iconScale = 0.7 + 0.3 * iconEnterP;
+          const untwistDeg = -14 * (1 - iconEnterP);
+          const bobPhase = (tMs / 1000) * 1.9 + i * 1.3;
+          const bobY = Math.sin(bobPhase) * 0.028;
+          const bobRot = Math.cos(bobPhase * 0.85) * 3;
+
+          wrap.style.transform = `translateY(${bobY.toFixed(4)}em) scale(${iconScale.toFixed(4)}) rotate(${(untwistDeg + bobRot).toFixed(2)}deg)`;
+        }
+      });
+
+      const halfFade = CROSSFADE_MS / 2;
+      const weights = [0, 0, 0, 0];
+
+      if (localT < halfFade && tMs >= halfFade) {
+        const prevIdx = (activeIdx + 3) % 4;
+        const p = clamp01((localT + halfFade) / CROSSFADE_MS);
+        weights[prevIdx] = 1 - p;
+        weights[activeIdx] = p;
+      } else if (localT > SLOT_MS - halfFade) {
+        const nextIdx = (activeIdx + 1) % 4;
+        const p = clamp01((localT - (SLOT_MS - halfFade)) / CROSSFADE_MS);
+        weights[activeIdx] = 1 - p;
+        weights[nextIdx] = p;
+      } else {
+        weights[activeIdx] = 1;
+      }
+
+      const driftSec = tMs / 1000;
+      gradLayerRefs.current.forEach((layer, i) => {
+        if (!layer) return;
+        layer.style.opacity = (weights[i] ?? 0).toFixed(4);
+        const dx = Math.sin(driftSec * 0.35 + i * 1.1) * 2.2;
+        const dy = Math.cos(driftSec * 0.28 + i * 1.5) * 1.6;
+        layer.style.transform = `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%) scale(1.08)`;
+      });
+
+      const isBuildHold =
+        activeIdx === 3 &&
+        localT >= ENTER_MS * 0.7 &&
+        localT <= SLOT_MS - LEAVE_MS * 0.7;
+      appStoreBtnRef.current?.classList.toggle('is-active', isBuildHold);
+    };
+
+    const tick = () => {
+      const current =
+        typeof clock.currentTime === 'number' ? clock.currentTime : 0;
+      renderAt(current);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        clock.pause();
+      } else {
+        clock.play();
+      }
+    };
+
+    const onMotionChange = () => {
+      const current =
+        typeof clock.currentTime === 'number' ? clock.currentTime : 0;
+      renderAt(current);
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    reducedMotion.addEventListener('change', onMotionChange);
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      reducedMotion.removeEventListener('change', onMotionChange);
+      clock.cancel();
+      delete window.__liqoClock;
+    };
+  }, []);
+
+  return (
+    <div className="liqo-page">
+      <section className="liqo-hero-panel" aria-label="LIQO Hero">
+        <div className="liqo-gradient-stack" aria-hidden="true">
+          {WORDS.map((word, idx) => (
+            <div
+              key={word.id}
+              ref={(el) => {
+                gradLayerRefs.current[idx] = el;
+              }}
+              className="liqo-grad-layer"
+              data-word={word.id}
+            />
+          ))}
+        </div>
+        <div className="liqo-grain-overlay" aria-hidden="true" />
+
+        <header className="liqo-nav">
+          <Link href="/" className="liqo-brand" aria-label="LIQO home">
+            <span className="liqo-brand-dot" aria-hidden="true" />
+            <span>liqo</span>
+          </Link>
+
+          <div className="liqo-nav-right">
+            <ul className="liqo-nav-links">
+              {NAV_LINKS.map((item) => (
+                <li key={item.label}>
+                  <Link href={item.href} className="liqo-nav-link">
+                    <span>{item.label}</span>
+                    <svg
+                      className="liqo-nav-chevron"
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
+                    >
+                      <path d="M2.5 4.5L6 8l3.5-3.5" />
+                    </svg>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link href="/execute" className="liqo-join-btn">
+              Join LIQO
+            </Link>
+          </div>
+        </header>
+
+        <div className="liqo-hero-inner">
+          <h1 className="liqo-headline">
+            <span className="liqo-headline-line-1" aria-live="polite">
+              {WORDS.map((word, idx) => (
+                <span
+                  key={word.id}
+                  ref={(el) => {
+                    slotRefs.current[idx] = el;
+                  }}
+                  className="liqo-word-slot"
+                  data-index={idx}
+                >
+                  <span
+                    ref={(el) => {
+                      iconWrapRefs.current[idx] = el;
+                    }}
+                    className="liqo-icon-wrap"
+                    style={
+                      {
+                        '--tint': word.tint,
+                        '--mask': `url('${word.iconUrl}')`,
+                      } as CSSProperties
+                    }
+                  >
+                    <img
+                      className="liqo-icon-img"
+                      src={word.iconUrl}
+                      alt=""
+                      width={320}
+                      height={320}
+                    />
+                    <span className="liqo-icon-tint" aria-hidden="true" />
+                  </span>
+                  <span>{word.label}</span>
+                </span>
+              ))}
+            </span>
+            <span className="liqo-headline-line-2">in your terms</span>
+          </h1>
+
+          <div className="liqo-action-row">
+            <div className="liqo-store-buttons">
+              <a
+                href="#join"
+                className="liqo-store-btn"
+                id="app-store-btn"
+                ref={appStoreBtnRef}
+              >
+                <svg
+                  className="liqo-store-glyph"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M12 7.5c1.5-2.5 4.5-2.5 5.5 0 1 2.2.2 6.8-1.8 9.7-1.1 1.6-2.3 2.3-3.7 2.3s-2.6-.7-3.7-2.3c-2-2.9-2.8-7.5-1.8-9.7 1-2.5 4-2.5 5.5 0z" />
+                  <path d="M12 7.5c0-2 1.2-3.5 3-4" />
+                </svg>
+                <span>App Store</span>
+              </a>
+              <a href="#join" className="liqo-store-btn">
+                <svg
+                  className="liqo-store-glyph"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <polygon points="7,4.5 19.5,12 7,19.5" />
+                </svg>
+                <span>Google Play</span>
+              </a>
+            </div>
+            <p className="liqo-hero-caption">
+              LIQO is a secure messaging app, crypto wallet, and
+              <br />
+              Web3 browser built with state of the art technology.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="liqo-stats-strip" aria-label="LIQO ecosystem metrics">
+        <svg
+          className="liqo-notch-svg"
+          viewBox="0 0 1440 62"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M0 62 H1062 C1092 62 1098 54 1116 34 C1138 9 1146 1 1178 1 H1440 V62 Z"
+            fill="#FBF6EF"
+          />
+        </svg>
+
+        <a href="#products" className="liqo-scroll-hint">
+          ↓ Scroll to learn more
+        </a>
+
+        <div className="liqo-strip-inner">
+          <p className="liqo-strip-lead">
+            Nothing great is
+            <br />
+            made alone
+          </p>
+
+          <div className="liqo-stats-group">
+            {STATS.map((stat) => (
+              <div key={stat.label} className="liqo-stat-item">
+                <span className="liqo-stat-value">{stat.value}</span>
+                <span className="liqo-stat-label">{stat.label}</span>
+              </div>
+            ))}
+          </div>
+
+          <svg
+            className="liqo-sprout-svg"
+            viewBox="0 0 48 48"
+            aria-hidden="true"
+          >
+            <path d="M12 40 H36" />
+            <path d="M24 40 V19" />
+            <path d="M24 26 C18 26 14 22 14 16 C20 16 24 20 24 26 Z" />
+            <path d="M24 22 C30 22 34 18 34 12 C28 12 24 16 24 22 Z" />
+          </svg>
+        </div>
+      </section>
+    </div>
+  );
+}

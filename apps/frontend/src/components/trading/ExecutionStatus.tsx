@@ -1,0 +1,50 @@
+import { ExternalLink } from 'lucide-react';
+import type { ExecutionPhase } from '@/types/trade';
+import { getExplorerTxUrl } from '@/lib/solana';
+
+interface ExecutionStatusProps {
+  phase: ExecutionPhase;
+  txSignature: string | null;
+  error: string | null;
+}
+
+const PHASE_LABELS: Record<ExecutionPhase, string> = {
+  idle: 'Ready',
+  quoting: 'Fetching executable quote…',
+  awaiting_confirmation: 'Awaiting explicit user confirmation',
+  awaiting_wallet_signature: 'Awaiting Phantom wallet signature…',
+  submitting: 'Submitting signed transaction…',
+  verifying: 'Verifying on-chain balance delta…',
+  verified: 'Verified on Solana',
+  failed: 'Execution halted / failed',
+};
+
+export function ExecutionStatus({ phase, txSignature, error }: ExecutionStatusProps) {
+  return (
+    <div className="liqo-box p-4 text-xs">
+      <div className="flex items-center justify-between">
+        <span className="text-[#0D0D0C]/60">Execution Status</span>
+        <span className="font-mono font-medium text-[#0D0D0C]">
+          {PHASE_LABELS[phase]}
+        </span>
+      </div>
+
+      {txSignature ? (
+        <div className="mt-2 flex items-center justify-between border-t border-[#0D0D0C]/10 pt-2">
+          <span className="text-[#0D0D0C]/60">Signature</span>
+          <a
+            href={getExplorerTxUrl(txSignature)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-[#0D0D0C] underline"
+          >
+            {txSignature.slice(0, 12)}…
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      ) : null}
+
+      {error ? <p className="mt-2 text-[#b91c1c]">{error}</p> : null}
+    </div>
+  );
+}

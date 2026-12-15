@@ -1,6 +1,7 @@
-import { Router } from 'express';
-import { marketController } from '../controllers/index.js';
+import type { FastifyPluginAsync } from 'fastify';
+import { marketController } from '../controllers/market.controller.js';
 
-export const marketRouter = Router();
-marketRouter.get('/', marketController.list);
-marketRouter.get('/:pair', marketController.getByPair);
+export const marketRoutes: FastifyPluginAsync = async (app) => {
+  app.get('/solana', marketController.solana);
+  app.get('/token/:mint', marketController.token);
+};

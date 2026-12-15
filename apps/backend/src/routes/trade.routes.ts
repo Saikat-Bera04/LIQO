@@ -1,14 +1,10 @@
-import { Router } from 'express';
-import { tradeController } from '../controllers/index.js';
-import { validateBody } from '../middleware/error-handler.js';
-import {
-  beginTradeSchema,
-  cancelTradeSchema,
-  finalizeTradeSchema,
-} from '../schemas/index.js';
+import type { FastifyPluginAsync } from 'fastify';
+import { tradeController } from '../controllers/trade.controller.js';
+import { EXPENSIVE, SUBMISSION } from '../middleware/rate-limit.js';
 
-export const tradeRouter = Router();
-tradeRouter.get('/', tradeController.list);
-tradeRouter.post('/begin', validateBody(beginTradeSchema), tradeController.begin);
-tradeRouter.post('/finalize', validateBody(finalizeTradeSchema), tradeController.finalize);
-tradeRouter.post('/cancel', validateBody(cancelTradeSchema), tradeController.cancel);
+/** Mounted under /api/trade: order (unsigned tx) → user signs in Phantom → execute → receipt. */
+export const tradeRoutes: FastifyPluginAsync = async (app) => {
+  app.post('/order', EXPENSIVE, tradeController.order);
+  app.post('/execute', SUBMISSION, tradeController.execute);
+  app.post('/receipt', EXPENSIVE, tradeController.receipt);
+};

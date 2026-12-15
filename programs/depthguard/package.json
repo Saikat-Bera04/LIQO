@@ -1,0 +1,25 @@
+{
+  "name": "@depthguard/program",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "anchor build && cp target/idl/depthguard.json idl/depthguard.json && cp target/types/depthguard.ts idl/depthguard.ts",
+    "test": "anchor test",
+    "test:jupiter-fork": "ts-mocha -p ./tsconfig.json -t 1000000 tests/jupiter/*.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.31.1",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.0",
+    "chai": "^4.5.0",
+    "mocha": "^11.1.0",
+    "ts-mocha": "^11.1.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,31 +1,80 @@
-import { clamp } from '../utils/errors.js';
+import { Decimal, toPositiveDecimal } from '../utils/decimal.js';
+
+export interface LogReturnsResult {
+  returns: Decimal[];
+  /** Prices that were missing, zero, negative or non-numeric. */
+  rejectedPrices: number;
+}
 
 /**
- * Computes realized volatility score on a 0..100 scale from a series of recent prices.
+ * r(t) = ln(P(t) / P(t-1)) over consecutive valid prices.
+ * An invalid price breaks the chain: no return is computed across it.
  */
-export function computeVolatilityScore(prices: number[]): number {
-  if (prices.length < 2) {
-    return 0;
-  }
-
-  const returns: number[] = [];
-  for (let i = 1; i < prices.length; i++) {
-    const prev = prices[i - 1];
-    const curr = prices[i];
-    if (prev !== undefined && curr !== undefined && prev > 0 && curr > 0) {
-      returns.push(Math.log(curr / prev));
+export function logReturns(prices: readonly unknown[]): LogReturnsResult {
+  const returns: Decimal[] = [];
+  let rejectedPrices = 0;
+  let prev: Decimal | null = null;
+  for (const p of prices) {
+    const cur = toPositiveDecimal(p);
+    if (!cur) {
+      rejectedPrices++;
+      prev = null;
+      continue;
     }
+    if (prev) returns.push(cur.div(prev).ln());
+    prev = cur;
   }
+  return { returns, rejectedPrices };
+}
 
-  if (returns.length === 0) {
-    return 0;
+/** sigma = sqrt( sum((r - mean)^2) / (n - 1) ). null when n < 2. */
+export function sampleStdDev(values: readonly Decimal[]): Decimal | null {
+  const n = values.length;
+  if (n < 2) return null;
+  const mean = values.reduce((acc, v) => acc.plus(v), new Decimal(0)).div(n);
+  const ss = values.reduce((acc, v) => acc.plus(v.minus(mean).pow(2)), new Decimal(0));
+  return ss.div(n - 1).sqrt();
+}
+
+export interface VolatilityResult {
+  /** Per-period stdev of log returns (not annualized). */
+  sigma: number | null;
+  returnsUsed: number;
+  rejectedPrices: number;
+  window: number;
+  missingReason?: string;
+}
+
+/** Historical volatility over the most recent `window` returns. */
+export function historicalVolatility(
+  prices: readonly unknown[],
+  opts: { window: number; minReturns: number }
+): VolatilityResult {
+  const { returns, rejectedPrices } = logReturns(prices);
+  const used = returns.slice(-opts.window);
+  if (used.length < Math.max(2, opts.minReturns)) {
+    return {
+      sigma: null,
+      returnsUsed: used.length,
+      rejectedPrices,
+      window: opts.window,
+      missingReason: `Only ${used.length} valid returns; need at least ${Math.max(2, opts.minReturns)}`,
+    };
   }
+  const sigma = sampleStdDev(used)!;
+  return { sigma: sigma.toNumber(), returnsUsed: used.length, rejectedPrices, window: opts.window };
+}
 
-  const mean = returns.reduce((acc, r) => acc + r, 0) / returns.length;
-  const variance =
-    returns.reduce((acc, r) => acc + (r - mean) ** 2, 0) / returns.length;
-  const stdev = Math.sqrt(variance);
+/** Rolling sigma for each position with a full window of returns (null before that). */
+export function rollingVolatility(prices: readonly unknown[], window: number): (number | null)[] {
+  const { returns } = logReturns(prices);
+  return returns.map((_, i) => (i + 1 < window ? null : sampleStdDev(returns.slice(i + 1 - window, i + 1))!.toNumber()));
+}
 
-  // Normalize: 5% period stdev maps to ~100 risk score
-  return clamp(Math.round((stdev / 0.05) * 100), 0, 100);
+/**
+ * Annualizes a per-period sigma by sqrt(periodsPerYear). Callers must state
+ * the data frequency and trading-calendar assumption alongside the result.
+ */
+export function annualize(sigma: number, periodsPerYear: number): number {
+  return new Decimal(sigma).mul(new Decimal(periodsPerYear).sqrt()).toNumber();
 }

@@ -3,10 +3,63 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --bg-canvas: #FBF6EF;
+  --bg-surface: rgba(255, 255, 255, 0.78);
+  --bg-elevated: #FFFFFF;
+  --border-subtle: rgba(13, 13, 12, 0.12);
+  --border-strong: #0D0D0C;
+  --text-primary: #0D0D0C;
+  --text-secondary: rgba(13, 13, 12, 0.62);
+  --text-muted: rgba(13, 13, 12, 0.44);
+  --accent-positive: #15803d;
+  --accent-negative: #b91c1c;
+  --accent-warning: #b45309;
 }
 
+html,
 body {
-  background-color: #090d16;
-  color: #e5e7eb;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter-tight), 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Aesthetic box with soft pastel gradient on the backside */
+.liqo-box {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1.25px solid rgba(13, 13, 12, 0.14);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px -16px rgba(13, 13, 12, 0.12);
+  overflow: hidden;
+}
+
+.liqo-box::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(75% 75% at 90% 10%, rgba(246, 222, 104, 0.24) 0%, transparent 65%),
+    radial-gradient(70% 70% at 10% 90%, rgba(249, 150, 84, 0.2) 0%, transparent 65%),
+    radial-gradient(60% 60% at 50% 50%, rgba(222, 150, 200, 0.14) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.liqo-box-sage::before {
+  background:
+    radial-gradient(80% 80% at 88% 15%, rgba(150, 206, 150, 0.28) 0%, transparent 65%),
+    radial-gradient(70% 70% at 12% 88%, rgba(246, 222, 104, 0.18) 0%, transparent 65%);
+}
+
+.liqo-box-rose::before {
+  background:
+    radial-gradient(80% 80% at 88% 15%, rgba(222, 150, 200, 0.28) 0%, transparent 65%),
+    radial-gradient(70% 70% at 12% 88%, rgba(249, 150, 84, 0.18) 0%, transparent 65%);
 }

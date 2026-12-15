@@ -1,7 +1,8 @@
-import { Router } from 'express';
-import { quoteController } from '../controllers/index.js';
-import { validateBody } from '../middleware/error-handler.js';
-import { quoteRequestSchema } from '../schemas/index.js';
+import type { FastifyPluginAsync } from 'fastify';
+import { quoteController } from '../controllers/quote.controller.js';
+import { EXPENSIVE } from '../middleware/rate-limit.js';
 
-export const quoteRouter = Router();
-quoteRouter.post('/', validateBody(quoteRequestSchema), quoteController.create);
+/** Mounted under /api/trade. Quote only — nothing to sign. */
+export const quoteRoutes: FastifyPluginAsync = async (app) => {
+  app.post('/quote', EXPENSIVE, quoteController.quote);
+};

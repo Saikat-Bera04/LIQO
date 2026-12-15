@@ -2,7 +2,8 @@ import { env } from '../../config/env.js';
 import type { Receipt } from '../../types/execution.types.js';
 import { Decimal, round } from '../../utils/decimal.js';
 import { guardReceipts } from '../guard/guard.receipt.js';
-import { ownerDelta, ownerSigned, transactionService, type TransactionService } from '../solana/transaction.service.js';
+import { SolanaClient } from '../solana/solana.client.js';
+import { TransactionService, ownerDelta, ownerSigned, transactionService } from '../solana/transaction.service.js';
 
 export interface ReceiptRequest {
   signature: string;
@@ -119,3 +120,9 @@ export class ReceiptService {
 }
 
 export const receiptService = new ReceiptService();
+
+/** Receipts are read from the cluster the transaction was sent to. */
+export const receiptServices = {
+  mainnet: receiptService,
+  devnet: new ReceiptService(new TransactionService(new SolanaClient(env.DEVNET_RPC_URL))),
+} as const;

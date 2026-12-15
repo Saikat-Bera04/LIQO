@@ -1,8 +1,13 @@
 import { z } from 'zod';
-import { baseUnitAmount, signature, slippageBps, solanaAddress } from './common.schema.js';
+import { baseUnitAmount, cluster, signature, slippageBps, solanaAddress } from './common.schema.js';
 
 export const orderBody = z
   .object({ inputMint: solanaAddress, outputMint: solanaAddress, amount: baseUnitAmount, slippageBps, taker: solanaAddress })
+  .strict()
+  .refine((b) => b.inputMint !== b.outputMint, { message: 'inputMint and outputMint must differ', path: ['outputMint'] });
+
+export const guardedOrderBody = z
+  .object({ inputMint: solanaAddress, outputMint: solanaAddress, amount: baseUnitAmount, slippageBps, taker: solanaAddress, cluster })
   .strict()
   .refine((b) => b.inputMint !== b.outputMint, { message: 'inputMint and outputMint must differ', path: ['outputMint'] });
 
@@ -23,5 +28,7 @@ export const receiptBody = z
     requestId: z.string().min(1).max(128).optional(),
     quotedOutAmount: baseUnitAmount.optional(),
     minOutAmount: baseUnitAmount.optional(),
+    /** Ignored when requestId names a tracked guarded order (its cluster is used). */
+    cluster,
   })
   .strict();

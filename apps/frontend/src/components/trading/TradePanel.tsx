@@ -3,6 +3,9 @@
 import { useEffect } from 'react';
 import { ArrowUpDown } from 'lucide-react';
 import { useGuardStatus } from '@/hooks/useGuardStatus';
+import { NETWORKS } from '@/lib/networks';
+import { switchNetwork } from '@/lib/switch-network';
+import { useNetworkStore } from '@/stores/network.store';
 import { useSwapExecution } from '@/hooks/useSwapExecution';
 import { useTradeQuote } from '@/hooks/useTradeQuote';
 import { useWallet } from '@/hooks/useWallet';
@@ -50,11 +53,25 @@ export function TradePanel({ tokens }: TradePanelProps) {
   const { quote, quoteError, isFetchingQuote, fetchQuote } = useTradeQuote(tokens);
   const executeSwap = useSwapExecution();
   const guard = useGuardStatus();
+  const cluster = useNetworkStore((s) => s.cluster);
+  const network = NETWORKS[cluster];
 
-  // Guarded mode is only selectable while the backend's cluster has the program.
+  // The remembered cluster is restored after load, while the form starts with
+  // mainnet defaults: keep the pair inside the selected network's token list.
   useEffect(() => {
-    if (!guard.available && protectionMode === 'anchor_guard') setProtectionMode('standard_min_out');
-  }, [guard.available, protectionMode, setProtectionMode]);
+    const mints = new Set(tokens.map((t) => t.mint));
+    if (!mints.has(inputMint) || !mints.has(outputMint)) {
+      setInputMint(tokens[0]!.mint);
+      setOutputMint(tokens[1]!.mint);
+    }
+  }, [tokens, inputMint, outputMint, setInputMint, setOutputMint]);
+
+  // Devnet has no Jupiter, so it is guarded only. On mainnet, guarded mode is
+  // selectable only while the program is deployed there.
+  useEffect(() => {
+    if (!network.standardSwapAvailable && protectionMode !== 'anchor_guard') setProtectionMode('anchor_guard');
+    else if (network.standardSwapAvailable && !guard.available && protectionMode === 'anchor_guard') setProtectionMode('standard_min_out');
+  }, [guard.available, network.standardSwapAvailable, protectionMode, setProtectionMode]);
 
   const handleFetchQuote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +93,8 @@ export function TradePanel({ tokens }: TradePanelProps) {
   };
 
   const busy = ['building_order', 'awaiting_wallet_signature', 'submitting', 'verifying'].includes(phase);
-  const canExecute = Boolean(quote) && confirmedByUser && connected && !busy;
+  const canExecute =
+    Boolean(quote) && confirmedByUser && connected && !busy && (protectionMode !== 'anchor_guard' || guard.available);
 
   return (
     <div className="space-y-4">
@@ -153,6 +171,13 @@ export function TradePanel({ tokens }: TradePanelProps) {
           </label>
         </div>
 
+        {cluster === 'devnet' ? (
+          <p className="rounded-2xl border border-[#b45309]/30 bg-[#fffbeb] px-3.5 py-2.5 text-xs text-[#b45309]">
+            Devnet: real on-chain transactions with test tokens (no value). Swaps go through Orca&apos;s devnet
+            SOL/devUSDC pool, always wrapped in DepthGuard. Put your wallet on Devnet (Phantom: Testnet Mode).
+          </p>
+        ) : null}
+
         <div className="rounded-2xl border border-[#0D0D0C]/12 bg-[#FBF6EF]/80 p-3.5 text-xs">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#0D0D0C]/60">
             Execution Protection Mode
@@ -163,9 +188,15 @@ export function TradePanel({ tokens }: TradePanelProps) {
                 type="radio"
                 name="protectionMode"
                 checked={protectionMode === 'standard_min_out'}
-                onChange={() => setProtectionMode('standard_min_out')}
+                disabled={busy}
+                onChange={() =>
+                  network.standardSwapAvailable ? setProtectionMode('standard_min_out') : switchNetwork('mainnet')
+                }
               />
-              <span>Standard Jupiter Minimum-Output</span>
+              <span>
+                Standard Jupiter Minimum-Output
+                {network.standardSwapAvailable ? '' : ' (Jupiter is mainnet only: switches to Mainnet)'}
+              </span>
             </label>
             <label className={`flex items-center gap-2 ${guard.available ? 'text-[#0D0D0C]' : 'text-[#0D0D0C]/45'}`}>
               <input
@@ -202,7 +233,7 @@ export function TradePanel({ tokens }: TradePanelProps) {
               onClick={connect}
               className="rounded-full border border-[#0D0D0C]/20 bg-white px-4 py-2 text-xs font-medium text-[#0D0D0C] transition hover:border-[#0D0D0C]"
             >
-              Connect Phantom to Sign
+              Connect Wallet to Sign
             </button>
           ) : (
             <button
@@ -211,7 +242,7 @@ export function TradePanel({ tokens }: TradePanelProps) {
               onClick={handleExecuteSwap}
               className="rounded-full border border-[#15803d] bg-[#15803d] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Sign &amp; Execute via Phantom
+              Sign &amp; Execute in Wallet
             </button>
           )}
         </div>

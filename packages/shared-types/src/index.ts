@@ -35,7 +35,7 @@ export interface HealthResponse {
     coingecko: { configured: boolean; plan: string };
     jupiter: { apiKeyConfigured: boolean };
     rpc: { ok: boolean; provider: string; health?: string; slot?: number; latencyMs?: number; error?: string };
-    depthguard: GuardStatus;
+    depthguard: { mainnet: GuardStatus; devnet: GuardStatus };
   };
 }
 
@@ -251,7 +251,8 @@ export interface RouteHop {
 }
 
 export interface QuoteSummary {
-  source: 'jupiter-swap-v2';
+  /** Jupiter on mainnet; Orca's devnet pool on devnet. */
+  source: 'jupiter-swap-v2' | 'orca-whirlpool-devnet';
   requestId: string;
   inputMint: string;
   outputMint: string;
@@ -327,6 +328,7 @@ export interface GuardReceipt {
 
 /** Jupiter /build route wrapped in DepthGuard begin_trade / finalize_trade, unsigned. */
 export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
+  cluster: 'mainnet' | 'devnet';
   requestId: string;
   taker: string;
   transaction: string;
@@ -344,6 +346,7 @@ export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
 export interface GuardedSubmitResult {
   requestId: string;
   signature: string;
+  walletAddedPrograms: string[];
   note: string;
 }
 

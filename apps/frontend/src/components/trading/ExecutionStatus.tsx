@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import type { ExecutionPhase, Receipt } from '@/types/trade';
 import { getExplorerTxUrl } from '@/lib/solana';
+import { useNetworkStore } from '@/stores/network.store';
 
 interface ExecutionStatusProps {
   phase: ExecutionPhase;
@@ -14,7 +15,7 @@ const PHASE_LABELS: Record<ExecutionPhase, string> = {
   quoting: 'Fetching executable quote…',
   awaiting_confirmation: 'Awaiting explicit user confirmation',
   building_order: 'Building transaction…',
-  awaiting_wallet_signature: 'Awaiting Phantom wallet signature…',
+  awaiting_wallet_signature: 'Awaiting wallet signature…',
   submitting: 'Submitting signed transaction…',
   verifying: 'Verifying on-chain balance delta…',
   verified: 'Verified on Solana',
@@ -22,6 +23,7 @@ const PHASE_LABELS: Record<ExecutionPhase, string> = {
 };
 
 export function ExecutionStatus({ phase, txSignature, receipt, error }: ExecutionStatusProps) {
+  const cluster = useNetworkStore((s) => s.cluster);
   return (
     <div className="liqo-box p-4 text-xs">
       <div className="flex items-center justify-between">
@@ -35,7 +37,7 @@ export function ExecutionStatus({ phase, txSignature, receipt, error }: Executio
         <div className="mt-2 flex items-center justify-between border-t border-[#0D0D0C]/10 pt-2">
           <span className="text-[#0D0D0C]/60">Signature</span>
           <a
-            href={getExplorerTxUrl(txSignature)}
+            href={getExplorerTxUrl(txSignature, cluster)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1 font-mono text-[#0D0D0C] underline"

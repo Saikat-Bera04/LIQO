@@ -31,6 +31,9 @@ const envSchema = z.object({
   HELIUS_RPC_URL: optionalSecret.pipe(z.string().url().optional()),
   SOLANA_RPC_URL: z.string().url().default('https://api.mainnet-beta.solana.com'),
 
+  // Devnet RPC for guarded devnet swaps (Orca devnet pool; Jupiter has no devnet).
+  DEVNET_RPC_URL: z.string().url().default('https://api.devnet.solana.com'),
+
   // DepthGuard program. Guarded mode is offered only when this program is deployed
   // (executable) on the cluster behind the RPC above.
   DEPTHGUARD_PROGRAM_ID: z.string().min(32).max(44).default('6gMmVMju3Gom9tpdBrXBFtSSJuzLTtyYTc1WY3uiF1zc'),

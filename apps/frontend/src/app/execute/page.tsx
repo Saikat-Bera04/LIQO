@@ -4,11 +4,13 @@ import { TradePanel } from '@/components/trading/TradePanel';
 import { RiskScore } from '@/components/risk/RiskScore';
 import { RiskMetrics } from '@/components/risk/RiskMetrics';
 import { RiskWarnings } from '@/components/risk/RiskWarnings';
-import { useMarketData } from '@/hooks/useMarketData';
+import { NETWORKS } from '@/lib/networks';
+import { useNetworkStore } from '@/stores/network.store';
 import { useQuoteStore } from '@/stores/trade.store';
 
 export default function ExecutePage() {
-  const { tokens } = useMarketData();
+  const cluster = useNetworkStore((s) => s.cluster);
+  const tokens = NETWORKS[cluster].tokens;
   const { risk, riskError } = useQuoteStore();
 
   return (
@@ -16,7 +18,7 @@ export default function ExecutePage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-[#0D0D0C]">Guarded Execution Terminal</h1>
         <p className="text-xs text-[#0D0D0C]/60">
-          Inspect executable Jupiter quotes, reference deviation, and risk warnings before authorizing Phantom to sign.
+          Inspect executable quotes (Jupiter on mainnet, Orca on devnet), reference deviation, and risk warnings before authorizing your wallet to sign.
         </p>
       </div>
 

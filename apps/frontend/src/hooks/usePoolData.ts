@@ -1,41 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
 import { marketService } from '@/services/market.service';
-import type { DataProvenance, PoolDepthMetric } from '@/types/market';
+import { provenanceOf } from '@/lib/provenance';
+import { useApi } from './useApi';
 
-export function usePoolData(pair?: string) {
-  const [pools, setPools] = useState<PoolDepthMetric[]>([]);
-  const [provenance, setProvenance] = useState<DataProvenance | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await marketService.getPools(pair);
-      setPools(res.pools);
-      setProvenance(res.provenance);
-    } catch (err) {
-      setPools([]);
-      setError(
-        err instanceof Error ? err.message : 'Pool depth data is currently unavailable.'
-      );
-      setProvenance({
-        status: 'unavailable',
-        source: 'coingecko-onchain',
-        fetchedAt: null,
-        stale: true,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [pair]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  return { pools, provenance, loading, error, reload: load };
+/** Pools containing `mint`, ranked by 24h volume (backend default). */
+export function usePoolData(mint: string) {
+  const { data, loading, error, reload } = useApi(() => marketService.getTokenPools(mint), `pools:${mint}`);
+  return {
+    pools: data?.pools ?? [],
+    provenance: error
+      ? provenanceOf('coingecko-onchain', null, false, error)
+      : data
+        ? provenanceOf('coingecko-onchain', data.fetchedAt, data.cached)
+        : null,
+    loading,
+    error,
+    reload,
+  };
 }

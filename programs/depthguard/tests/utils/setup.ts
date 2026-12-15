@@ -52,9 +52,12 @@ export interface Market {
   poolOut: PublicKey;
 }
 
-export async function fund(to: PublicKey, sol = 2): Promise<void> {
+// FUND_SOL lets the suite run on devnet, where the payer cannot hand out 2 SOL per test user.
+export async function fund(to: PublicKey, sol = Number(process.env.FUND_SOL ?? 2)): Promise<void> {
   await provider.sendAndConfirm(
-    new Transaction().add(SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: to, lamports: sol * LAMPORTS_PER_SOL })),
+    new Transaction().add(
+      SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: to, lamports: Math.round(sol * LAMPORTS_PER_SOL) }),
+    ),
   );
 }
 
@@ -117,9 +120,20 @@ export async function sendRaw(ixs: TransactionInstruction[], signers: Keypair[])
   const tx = new Transaction({ feePayer: payer.publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
   tx.sign(payer, ...signers);
   const signature = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true });
-  await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
-  const landed = await connection.getTransaction(signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 });
-  if (!landed) throw new Error(`transaction ${signature} not found after confirmation`);
+  let confirmError: unknown = null;
+  try {
+    await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
+  } catch (e) {
+    // On public clusters web3.js can throw the landed transaction's error instead of returning it.
+    // The ledger record below decides; if there is none, the original error is rethrown.
+    confirmError = e;
+  }
+  let landed = null;
+  for (let i = 0; i < 10 && !landed; i++) {
+    landed = await connection.getTransaction(signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 });
+    if (!landed) await new Promise((r) => setTimeout(r, 1_000));
+  }
+  if (!landed) throw confirmError ?? new Error(`transaction ${signature} not found after confirmation`);
   return { signature, err: landed.meta?.err ?? null, logs: landed.meta?.logMessages ?? [] };
 }
 

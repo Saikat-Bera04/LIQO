@@ -7,15 +7,22 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { PoolTable } from '@/components/liquidity/PoolTable';
 import { useMarketData } from '@/hooks/useMarketData';
+import { useApi } from '@/hooks/useApi';
 import { usePoolData } from '@/hooks/usePoolData';
+import { marketService } from '@/services/market.service';
 import { useMarketStore } from '@/stores/market.store';
 import { formatAddress } from '@/lib/format';
 
 export default function MarketsPage() {
   const router = useRouter();
-  const { tokens, provenance, loading, error, reload } = useMarketData();
-  const { pools } = usePoolData();
-  const { searchQuery, setSearchQuery, setSelectedBaseMint } = useMarketStore();
+  const { tokens } = useMarketData();
+  const { searchQuery, setSearchQuery, selectedBaseMint, setSelectedBaseMint } = useMarketStore();
+  const { pools, provenance, loading, error, reload } = usePoolData(selectedBaseMint);
+  const selected = tokens.find((t) => t.mint === selectedBaseMint);
+  const market = useApi(() => marketService.getTokenMarket(selectedBaseMint), `market:${selectedBaseMint}`);
+  const excluded = market.data
+    ? Object.fromEntries(market.data.summary.excludedPools.map((p) => [p.address, p.reason]))
+    : undefined;
 
   const filteredTokens = tokens.filter((t) => {
     const q = searchQuery.trim().toLowerCase();
@@ -57,18 +64,14 @@ export default function MarketsPage() {
         />
       </div>
 
-      {loading ? <LoadingState label="Loading supported Solana tokens…" /> : null}
-      {error ? <ErrorState message={error} onRetry={reload} /> : null}
-
-      {!loading && !error ? (
-        <div className="liqo-box overflow-x-auto">
+      <div className="liqo-box overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#0D0D0C]/10 text-[11px] uppercase tracking-wider text-[#0D0D0C]/55">
               <tr>
                 <th className="px-4 py-3">Token</th>
                 <th className="px-4 py-3">Mint Address</th>
                 <th className="px-4 py-3 text-right">Decimals</th>
-                <th className="px-4 py-3 text-right">Feed Status</th>
+                <th className="px-4 py-3 text-right">Pools</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
@@ -85,8 +88,14 @@ export default function MarketsPage() {
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-[#0D0D0C]">
                     {t.decimals}
                   </td>
-                  <td className="px-4 py-3 text-right text-[#0D0D0C]/55">
-                    Pending Phase 2
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBaseMint(t.mint)}
+                      className={`text-[11px] underline ${t.mint === selectedBaseMint ? 'font-semibold text-[#0D0D0C]' : 'text-[#0D0D0C]/55'}`}
+                    >
+                      {t.mint === selectedBaseMint ? 'Showing' : 'Show pools'}
+                    </button>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
@@ -101,14 +110,15 @@ export default function MarketsPage() {
               ))}
             </tbody>
           </table>
-        </div>
-      ) : null}
+      </div>
 
       <div className="space-y-3">
         <h2 className="text-xs font-medium uppercase tracking-wider text-[#0D0D0C]/55">
-          Observed Liquidity Pools
+          Observed Liquidity Pools · {selected?.symbol ?? 'token'} (top 20 by 24h volume)
         </h2>
-        <PoolTable pools={pools} />
+        {loading ? <LoadingState label="Loading pools…" /> : null}
+        {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
+        {!loading && !error ? <PoolTable pools={pools} excluded={excluded} /> : null}
       </div>
     </div>
   );

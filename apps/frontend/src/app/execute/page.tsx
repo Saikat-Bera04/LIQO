@@ -9,15 +9,12 @@ import { useQuoteStore } from '@/stores/trade.store';
 
 export default function ExecutePage() {
   const { tokens } = useMarketData();
-  const { quote } = useQuoteStore();
-  const assessment = quote?.riskAssessment ?? null;
+  const { risk, riskError } = useQuoteStore();
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-[#0D0D0C]">
-          Guarded Execution Terminal
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight text-[#0D0D0C]">Guarded Execution Terminal</h1>
         <p className="text-xs text-[#0D0D0C]/60">
           Inspect executable Jupiter quotes, reference deviation, and risk warnings before authorizing Phantom to sign.
         </p>
@@ -28,11 +25,14 @@ export default function ExecutePage() {
           <TradePanel tokens={tokens} />
         </div>
         <div className="space-y-4 xl:col-span-5">
-          <RiskScore assessment={assessment} />
-          <RiskMetrics assessment={assessment} />
-          {assessment?.warnings ? (
-            <RiskWarnings warnings={assessment.warnings} />
+          {riskError ? (
+            <p className="rounded-2xl border border-[#b45309]/30 bg-[#fffbeb] px-4 py-3 text-xs text-[#b45309]">
+              Risk analysis unavailable: {riskError}
+            </p>
           ) : null}
+          <RiskScore analysis={risk} />
+          <RiskMetrics analysis={risk} />
+          {risk ? <RiskWarnings warnings={[...risk.risk.warnings, ...risk.risk.missing]} /> : null}
         </div>
       </div>
     </div>

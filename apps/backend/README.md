@@ -23,6 +23,7 @@ Node ≥ 20. The backend runs on its own and has no runtime dependency on other 
 | CoinGecko Onchain | Market, pool, analytics endpoints return `503 COINGECKO_NOT_CONFIGURED`. Risk analysis returns `Indeterminate`. | Full functionality |
 | Jupiter Swap API V2 | Works at 0.5 req/s | Higher limits with `JUPITER_API_KEY` |
 | Solana RPC | Public mainnet RPC (rate limited) | `HELIUS_RPC_URL` |
+| DepthGuard program | Guarded endpoints return `503 GUARD_UNAVAILABLE` unless `DEPTHGUARD_PROGRAM_ID` is executable on the RPC's cluster | Nothing to configure beyond the RPC |
 
 ## API
 
@@ -38,6 +39,8 @@ Node ≥ 20. The backend runs on its own and has no runtime dependency on other 
 | POST | `/api/trade/quote` | Jupiter quote only (nothing to sign) |
 | POST | `/api/trade/order` | Quote plus unsigned transaction for `taker` |
 | POST | `/api/trade/execute` | Relay a transaction the user has signed `{signedTransaction, requestId}` |
+| POST | `/api/trade/guarded-order` | Jupiter `/build` route wrapped in DepthGuard `begin_trade`/`finalize_trade`, unsigned. Same body as `/order` |
+| POST | `/api/trade/guarded-submit` | Send a signed guarded transaction `{signedTransaction, requestId}` |
 | POST | `/api/trade/receipt` | On-chain verification `{signature, owner, inputMint, outputMint, requestId?, quotedOutAmount?, minOutAmount?}` |
 
 Rules that apply to every endpoint:
@@ -57,6 +60,23 @@ Rules that apply to every endpoint:
    - the owner's output-token balance increased.
 
    It reports `below_minimum` when the output falls short of the quoted minimum. A returned signature alone never counts as success.
+
+### Guarded flow (DepthGuard)
+
+Jupiter's `/execute` refuses transactions it did not build, so guarded swaps take a separate path:
+
+1. `POST /api/trade/guarded-order`:
+   - fetches `GET /swap/v2/build` with `maxBytes = 1232 − 220`, leaving room for the guard;
+   - wraps the swap as: compute budget → setup → `begin_trade` → swap → `finalize_trade` → cleanup;
+   - simulates the transaction and sets the compute-unit limit to 1.2× the units used;
+   - returns it unsigned, along with `requestId` (`dg-<tradeId>`) and `guard` (`tradeId`, `session`, `minimumOutput`).
+
+   The minimum is Jupiter's slippage-adjusted `otherAmountThreshold`, now enforced by the program on the wallet's own output account. A failing simulation returns `422 GUARD_SIMULATION_FAILED`.
+2. The wallet signs it.
+3. `POST /api/trade/guarded-submit` sends the transaction over RPC **only if its message is byte-identical to the one issued**; otherwise it returns `400 TRANSACTION_MISMATCH`. Each order can be sent once. A preflight rejection allows a retry; an ambiguous failure blocks resubmission until a receipt has been checked.
+4. `POST /api/trade/receipt` with the `dg-` requestId also requires DepthGuard's on-chain `ExecutionReceipt` event for that trade id, read from the program's self-CPI. Without it the status is `failed`: "not a protected execution". `receipt.guard` carries the decoded event.
+
+`GET /api/health` reports `integrations.depthguard.deployed`, and the frontend offers guarded mode only when it is `true`. Jupiter routes exist only on mainnet, so guarded swaps need the program deployed on mainnet. Today it is deployed only on devnet.
 
 `/execute` is the one route not in the original spec. It exists so the Jupiter key stays server-side and duplicate submissions can be blocked.
 
@@ -140,6 +160,7 @@ Default normalization bands:
 - `tests/services`: CoinGecko, Jupiter, RPC and receipt clients against **recorded, sanitized live responses**; `tests/fixtures/README.md` says where each one came from.
 - `tests/routes`: the full HTTP stack through `app.inject` with mocked upstreams.
 - `tests/live`: real APIs (`pnpm test:live`).
+- `scripts/guard-fork-e2e.ts` (`pnpm e2e:guard-fork`): runs the guarded flow end-to-end through the HTTP API on a local mainnet fork, with the real program, a real Jupiter route and a test wallet. It needs `solana-test-validator` and the built program.
 
 ## Verification status (2026-12-15)
 
@@ -148,5 +169,6 @@ Default normalization bands:
 | Jupiter Swap API V2 `/order` (quote) | ✅ Tested live; schema verified against the Metis and JupiterZ routers |
 | Jupiter `/order` with taker | ⚠️ Live error path tested (unfunded wallet → `Insufficient funds`). The buildable path is tested only against a **synthetic** fixture, because a live run needs a funded wallet. |
 | Jupiter `/execute` | ⚠️ Live error response recorded (decode failure). Not yet tested with a real signed transaction. |
-| Solana RPC (health, balances, statuses, v1 `getTransaction`, receipt) | ✅ Tested live on public mainnet RPC. Helius uses the same JSON-RPC methods but was not tested here with a Helius key. |
-| CoinGecko Onchain API | ⚠️ **Not yet tested with a CoinGecko key.** Paths, auth and parameters follow the current docs. Response handling is tested against GeckoTerminal responses (same JSON:API schema). Run `pnpm test:live` with `COINGECKO_API_KEY` set to confirm. |
+| Solana RPC (health, balances, statuses, v1 `getTransaction`, receipt) | ✅ Tested live on public mainnet RPC and on Helius. |
+| Jupiter `/build` + DepthGuard (guarded flow) | ✅ End-to-end on a mainnet fork (`pnpm e2e:guard-fork`): a 4-hop Whirlpool route, 1159-byte transaction, received 562879 ≥ minimum 557251 per the on-chain receipt; a modified transaction and a resubmission were both refused. ❌ Not run on mainnet: the program is not deployed there. |
+| CoinGecko Onchain API | ✅ Tested live with a demo key (`pnpm test:live`). |

@@ -1,10 +1,11 @@
-import type { GuardedQuoteResponse } from '@/types/trade';
+import type { QuoteSummary } from '@/types/trade';
 import type { TokenInfo } from '@/types/market';
 import { baseUnitsToDecimal } from '@/lib/format';
+import { provenanceOf } from '@/lib/provenance';
 import { DataFreshness } from '@/components/common/DataFreshness';
 
 interface QuoteComparisonProps {
-  quote: GuardedQuoteResponse | null;
+  quote: QuoteSummary | null;
   tokens: TokenInfo[];
 }
 
@@ -28,7 +29,7 @@ export function QuoteComparison({ quote, tokens }: QuoteComparisonProps) {
         <h2 className="text-xs font-medium uppercase tracking-wider text-[#0D0D0C]/55">
           Executable Quote Comparison
         </h2>
-        <DataFreshness provenance={quote.provenance} />
+        <DataFreshness provenance={provenanceOf('jupiter-swap-v2', quote.fetchedAt, false)} />
       </div>
 
       <dl className="divide-y divide-[#0D0D0C]/10 text-xs">
@@ -47,13 +48,20 @@ export function QuoteComparison({ quote, tokens }: QuoteComparisonProps) {
         <div className="flex justify-between py-2">
           <dt className="text-[#0D0D0C]/60">Minimum Output (Protected)</dt>
           <dd className="font-mono font-semibold text-[#15803d] tabular-nums">
-            {baseUnitsToDecimal(quote.otherAmountThreshold, outDec)} {outToken?.symbol ?? ''}
+            {baseUnitsToDecimal(quote.minOutAmount, outDec)} {outToken?.symbol ?? ''}
+          </dd>
+        </div>
+        <div className="flex justify-between py-2">
+          <dt className="text-[#0D0D0C]/60">Route</dt>
+          <dd className="font-mono text-[#0D0D0C] tabular-nums">
+            {quote.route.map((h) => h.label).join(' → ') || '—'}
+            {quote.router ? ` (${quote.router})` : ''}
           </dd>
         </div>
         <div className="flex justify-between py-2">
           <dt className="text-[#0D0D0C]/60">Estimated Price Impact</dt>
           <dd className="font-mono text-[#0D0D0C] tabular-nums">
-            {quote.estimatedPriceImpactBps} bps
+            {quote.priceImpactPct === null ? 'unavailable' : `${quote.priceImpactPct.toFixed(4)}%`}
           </dd>
         </div>
         <div className="flex justify-between py-2">

@@ -1,17 +1,16 @@
-import type { HealthResponse } from '@depthguard/shared-types';
 import { apiRequest } from './api-client';
 import type {
-  MarketOverviewResponse,
-  PoolListResponse,
-  TokenListResponse,
+  HealthResponse,
+  TokenAnalyticsResponse,
+  TokenMarketResponse,
+  TokenPoolsResponse,
 } from '@/types/market';
+
+const enc = encodeURIComponent;
 
 export const marketService = {
   getHealth: () => apiRequest<HealthResponse>('/health'),
-  getSupportedTokens: () => apiRequest<TokenListResponse>('/markets/tokens'),
-  getMarkets: () => apiRequest<MarketOverviewResponse>('/markets'),
-  getPools: (pair?: string) =>
-    apiRequest<PoolListResponse>(
-      pair ? `/pools?pair=${encodeURIComponent(pair)}` : '/pools'
-    ),
+  getTokenMarket: (mint: string) => apiRequest<TokenMarketResponse>(`/markets/token/${enc(mint)}`),
+  getTokenPools: (mint: string) => apiRequest<TokenPoolsResponse>(`/pools/token/${enc(mint)}`),
+  getTokenAnalytics: (mint: string) => apiRequest<TokenAnalyticsResponse>(`/analytics/${enc(mint)}`),
 };

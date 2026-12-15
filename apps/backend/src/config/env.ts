@@ -30,6 +30,10 @@ const envSchema = z.object({
   // Helius RPC URL (contains the API key — never logged). Falls back to public RPC.
   HELIUS_RPC_URL: optionalSecret.pipe(z.string().url().optional()),
   SOLANA_RPC_URL: z.string().url().default('https://api.mainnet-beta.solana.com'),
+
+  // DepthGuard program. Guarded mode is offered only when this program is deployed
+  // (executable) on the cluster behind the RPC above.
+  DEPTHGUARD_PROGRAM_ID: z.string().min(32).max(44).default('6gMmVMju3Gom9tpdBrXBFtSSJuzLTtyYTc1WY3uiF1zc'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -69,7 +69,7 @@ export function TraderWorkflowSection() {
   }, []);
 
   return (
-    <section ref={sectionRef} className="mx-auto max-w-7xl px-6 pb-20 pt-6">
+    <section ref={sectionRef} className="mx-auto max-w-7xl px-6 pb-10 pt-6">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0D0D0C]/55">

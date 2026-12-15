@@ -1,0 +1,277 @@
+import { randomBytes } from 'node:crypto';
+import { PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { z } from 'zod';
+import { env } from '../../config/env.js';
+import { ORDER_TRACKING_TTL_MS, QUOTE_MAX_AGE_MS } from '../../config/constants.js';
+import type { GuardedOrderSummary, GuardedSubmitResult, GuardStatus } from '../../types/execution.types.js';
+import { AppError } from '../../utils/errors.js';
+import { jupiterClient, type JupiterBuild, type JupiterClient } from '../jupiter/jupiter.client.js';
+import { mapRoute, priceImpactPercent } from '../jupiter/jupiter.mapper.js';
+import { solanaClient, type SolanaClient } from '../solana/solana.client.js';
+import {
+  GUARD_BYTES_BUDGET,
+  GuardTransactionTooLarge,
+  MAX_TRANSACTION_BYTES,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  associatedTokenAddress,
+  composeGuardedTransaction,
+  sessionPda,
+  type GuardAccounts,
+} from './guard.instructions.js';
+
+const STATUS_TTL_MS = 60_000;
+const MAX_COMPUTE_UNITS = 1_400_000;
+/** Simulation margin on compute units: /build does not set a CU limit. */
+const CU_MARGIN = 1.2;
+
+const accountInfoSchema = z.object({
+  value: z.object({ owner: z.string(), executable: z.boolean() }).passthrough().nullable(),
+});
+const blockhashSchema = z.object({ value: z.object({ blockhash: z.string(), lastValidBlockHeight: z.number().int() }) });
+const simulationSchema = z.object({
+  value: z
+    .object({ err: z.unknown(), logs: z.array(z.string()).nullable().optional(), unitsConsumed: z.number().int().optional() })
+    .passthrough(),
+});
+
+type GuardedState = 'issued' | 'submitting' | 'submitted' | 'unknown';
+
+export interface TrackedGuardedOrder {
+  requestId: string;
+  taker: string;
+  inputMint: string;
+  outputMint: string;
+  outAmount: string;
+  minOutAmount: string;
+  /** Unsigned message bytes we issued; a submission must sign exactly these. */
+  message: Buffer;
+  issuedAt: number;
+  state: GuardedState;
+  result?: GuardedSubmitResult;
+}
+
+/**
+ * Guarded swaps: Jupiter /build instructions wrapped in DepthGuard's
+ * begin_trade / finalize_trade, so the swap reverts on-chain unless the
+ * user's output account grows by at least the minimum.
+ *
+ * The backend never signs. It returns an unsigned transaction for the
+ * user's wallet, and later sends only a transaction whose message is
+ * byte-identical to the one it issued.
+ */
+export class GuardService {
+  private readonly orders = new Map<string, TrackedGuardedOrder>();
+  private cached: GuardStatus | null = null;
+  readonly programId: PublicKey;
+
+  constructor(
+    private readonly jupiter: JupiterClient = jupiterClient,
+    private readonly rpc: SolanaClient = solanaClient,
+    programId: string = env.DEPTHGUARD_PROGRAM_ID
+  ) {
+    this.programId = new PublicKey(programId);
+  }
+
+  async status(): Promise<GuardStatus> {
+    if (this.cached && Date.now() - Date.parse(this.cached.checkedAt) < STATUS_TTL_MS) return this.cached;
+    const checkedAt = new Date().toISOString();
+    try {
+      const res = await this.rpc.call(
+        'getAccountInfo',
+        [this.programId.toBase58(), { encoding: 'base64', dataSlice: { offset: 0, length: 0 }, commitment: 'confirmed' }],
+        accountInfoSchema
+      );
+      this.cached = { programId: this.programId.toBase58(), deployed: res.value?.executable === true, checkedAt };
+      return this.cached;
+    } catch (err) {
+      // Not cached: a transient RPC failure should not hide the guard for a minute.
+      return { programId: this.programId.toBase58(), deployed: false, checkedAt, error: (err as Error).message };
+    }
+  }
+
+  async createOrder(p: { inputMint: string; outputMint: string; amount: string; slippageBps?: number; taker: string }): Promise<GuardedOrderSummary> {
+    const status = await this.status();
+    if (!status.deployed) {
+      throw new AppError(503, 'DepthGuard program is not deployed on this cluster; guarded swaps are unavailable', 'GUARD_UNAVAILABLE', {
+        programId: status.programId,
+      });
+    }
+
+    const build = await this.jupiter.build({ ...p, maxBytes: MAX_TRANSACTION_BYTES - GUARD_BYTES_BUDGET });
+    if (build.inputMint !== p.inputMint || build.outputMint !== p.outputMint || build.inAmount !== p.amount) {
+      throw new AppError(502, 'Jupiter response does not match the requested swap', 'UPSTREAM_MISMATCH');
+    }
+    if (build.swapMode !== 'ExactIn') throw new AppError(502, 'Jupiter returned a non-ExactIn route', 'UPSTREAM_MISMATCH');
+    if (BigInt(build.outAmount) <= 0n || BigInt(build.otherAmountThreshold) <= 0n) {
+      throw new AppError(422, 'Jupiter found no route with positive output', 'NO_ROUTE');
+    }
+
+    const user = new PublicKey(p.taker);
+    const outputMint = new PublicKey(p.outputMint);
+    const tokenProgram = await this.mintProgram(outputMint);
+    const tradeId = randomBytes(8).readBigUInt64LE();
+    const guard: GuardAccounts = {
+      programId: this.programId,
+      user,
+      outputMint,
+      outputTokenAccount: associatedTokenAddress(user, outputMint, tokenProgram),
+      tokenProgram,
+      tradeId,
+    };
+    // Jupiter's slippage-adjusted threshold, now enforced by our program on the
+    // user's own output account rather than only inside the route.
+    const minimumOutput = BigInt(build.otherAmountThreshold);
+
+    const { value: latest } = await this.rpc.call('getLatestBlockhash', [{ commitment: 'confirmed' }], blockhashSchema);
+    const computeUnitLimit = await this.simulateUnits(build, guard, minimumOutput, latest.blockhash);
+    const tx = this.compose(build, guard, minimumOutput, computeUnitLimit, latest.blockhash);
+
+    const fetchedAt = Date.now();
+    const requestId = `dg-${tradeId}`;
+    this.prune();
+    this.orders.set(requestId, {
+      requestId,
+      taker: p.taker,
+      inputMint: p.inputMint,
+      outputMint: p.outputMint,
+      outAmount: build.outAmount,
+      minOutAmount: minimumOutput.toString(),
+      message: Buffer.from(tx.message.serialize()),
+      issuedAt: fetchedAt,
+      state: 'issued',
+    });
+
+    return {
+      source: 'jupiter-swap-v2',
+      requestId,
+      inputMint: build.inputMint,
+      outputMint: build.outputMint,
+      inAmount: build.inAmount,
+      outAmount: build.outAmount,
+      minOutAmount: minimumOutput.toString(),
+      slippageBps: build.slippageBps ?? null,
+      priceImpactPct: priceImpactPercent(build),
+      inUsdValue: null,
+      outUsdValue: null,
+      router: 'jupiter-build',
+      route: mapRoute(build),
+      fetchedAt: new Date(fetchedAt).toISOString(),
+      expiresAt: new Date(fetchedAt + QUOTE_MAX_AGE_MS).toISOString(),
+      taker: p.taker,
+      transaction: Buffer.from(tx.serialize()).toString('base64'),
+      lastValidBlockHeight: String(latest.lastValidBlockHeight),
+      guard: {
+        programId: this.programId.toBase58(),
+        tradeId: tradeId.toString(),
+        session: sessionPda(this.programId, user, tradeId).toBase58(),
+        outputTokenAccount: guard.outputTokenAccount.toBase58(),
+        minimumOutput: minimumOutput.toString(),
+        computeUnitLimit,
+      },
+    };
+  }
+
+  getOrder(requestId: string): TrackedGuardedOrder | undefined {
+    this.prune();
+    return this.orders.get(requestId);
+  }
+
+  /** Sends a wallet-signed guarded transaction once, if it is exactly the one issued. */
+  async submit(signedTransaction: string, requestId: string): Promise<GuardedSubmitResult> {
+    const order = this.getOrder(requestId);
+    if (!order) throw new AppError(404, 'Unknown or expired requestId — request a new guarded order', 'ORDER_UNKNOWN');
+    if (order.state === 'submitting') throw new AppError(409, 'This order is already being submitted', 'DUPLICATE_SUBMISSION');
+    if (order.state === 'submitted') {
+      throw new AppError(409, 'This order was already submitted', 'DUPLICATE_SUBMISSION', { previous: order.result });
+    }
+    if (order.state === 'unknown') {
+      throw new AppError(409, 'Previous submission outcome is unknown; check POST /api/trade/receipt before retrying', 'SUBMISSION_OUTCOME_UNKNOWN');
+    }
+
+    let tx: VersionedTransaction;
+    try {
+      tx = VersionedTransaction.deserialize(Buffer.from(signedTransaction, 'base64'));
+    } catch {
+      throw new AppError(400, 'signedTransaction is not a valid versioned transaction', 'VALIDATION_ERROR');
+    }
+    if (!Buffer.from(tx.message.serialize()).equals(order.message)) {
+      throw new AppError(400, 'Signed transaction differs from the issued guarded order', 'TRANSACTION_MISMATCH');
+    }
+    const feePayerSig = tx.signatures[0];
+    if (!feePayerSig || feePayerSig.every((b) => b === 0)) {
+      throw new AppError(400, 'Transaction is not signed by the taker', 'VALIDATION_ERROR');
+    }
+
+    order.state = 'submitting';
+    try {
+      // Resending identical signed bytes cannot execute twice (same signature), so the RPC retry is safe.
+      const signature = await this.rpc.call(
+        'sendTransaction',
+        [signedTransaction, { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 5 }],
+        z.string()
+      );
+      order.result = {
+        requestId,
+        signature,
+        note: 'Sent to the cluster, not settled. Verify with POST /api/trade/receipt.',
+      };
+      order.state = 'submitted';
+      return order.result;
+    } catch (err) {
+      // Preflight rejection (-32002) and signature failures mean nothing was broadcast.
+      const rpcCode = err instanceof AppError ? (err.details as { rpcCode?: number } | undefined)?.rpcCode : undefined;
+      const definitive = rpcCode === -32002 || rpcCode === -32003;
+      order.state = definitive ? 'issued' : 'unknown';
+      if (definitive) throw new AppError(422, (err as Error).message, 'GUARD_PREFLIGHT_FAILED');
+      throw err;
+    }
+  }
+
+  private async mintProgram(mint: PublicKey): Promise<PublicKey> {
+    const res = await this.rpc.call('getAccountInfo', [mint.toBase58(), { encoding: 'base64', commitment: 'confirmed' }], accountInfoSchema);
+    const owner = res.value?.owner;
+    if (owner === TOKEN_PROGRAM_ID.toBase58()) return TOKEN_PROGRAM_ID;
+    if (owner === TOKEN_2022_PROGRAM_ID.toBase58()) return TOKEN_2022_PROGRAM_ID;
+    throw new AppError(422, 'Output mint is not an SPL Token or Token-2022 mint on this cluster', 'UNSUPPORTED_MINT');
+  }
+
+  private compose(build: JupiterBuild, guard: GuardAccounts, minimumOutput: bigint, computeUnitLimit: number, blockhash: string) {
+    try {
+      return composeGuardedTransaction(build, guard, { minimumOutput, computeUnitLimit, recentBlockhash: blockhash });
+    } catch (e) {
+      if (e instanceof GuardTransactionTooLarge) {
+        throw new AppError(422, 'This route is too large to carry the guard; try a smaller amount or another pair', 'GUARD_TX_TOO_LARGE');
+      }
+      throw e;
+    }
+  }
+
+  /** Simulates the guarded transaction; a failing simulation is reported, not hidden. */
+  private async simulateUnits(build: JupiterBuild, guard: GuardAccounts, minimumOutput: bigint, blockhash: string): Promise<number> {
+    const draft = this.compose(build, guard, minimumOutput, MAX_COMPUTE_UNITS, blockhash);
+    const sim = await this.rpc.call(
+      'simulateTransaction',
+      [
+        Buffer.from(draft.serialize()).toString('base64'),
+        { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed' },
+      ],
+      simulationSchema
+    );
+    if (sim.value.err) {
+      throw new AppError(422, 'Guarded transaction failed simulation', 'GUARD_SIMULATION_FAILED', {
+        error: sim.value.err,
+        logs: (sim.value.logs ?? []).slice(-12),
+      });
+    }
+    const used = sim.value.unitsConsumed ?? MAX_COMPUTE_UNITS;
+    return Math.min(MAX_COMPUTE_UNITS, Math.ceil(used * CU_MARGIN));
+  }
+
+  private prune(): void {
+    const cutoff = Date.now() - ORDER_TRACKING_TTL_MS;
+    for (const [id, o] of this.orders) if (o.issuedAt < cutoff) this.orders.delete(id);
+  }
+}
+
+export const guardService = new GuardService();

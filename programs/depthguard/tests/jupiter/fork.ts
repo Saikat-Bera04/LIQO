@@ -68,7 +68,7 @@ const UPGRADEABLE_LOADER = 'BPFLoaderUpgradeab1e11111111111111111111111';
 async function jupiterBuild(params: Record<string, string>): Promise<JupiterBuildResponse> {
   const url = `${JUP_BUILD}?${new URLSearchParams(params)}`;
   const headers: Record<string, string> = process.env.JUPITER_API_KEY ? { 'x-api-key': process.env.JUPITER_API_KEY } : {};
-  const res = await fetch(url, { headers });
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
   const body = await res.json();
   if (!res.ok) throw new Error(`Jupiter /build ${res.status}: ${JSON.stringify(body)}`);
   return body as JupiterBuildResponse;
@@ -91,7 +91,7 @@ function referencedKeys(build: JupiterBuildResponse): string[] {
 }
 
 async function cloneArgs(keys: string[]): Promise<string[]> {
-  const mainnet = new Connection(MAINNET, 'confirmed');
+  const mainnet = mainnetConnection();
   const args: string[] = [];
   for (let i = 0; i < keys.length; i += 100) {
     const batch = keys.slice(i, i + 100);
@@ -103,6 +103,14 @@ async function cloneArgs(keys: string[]): Promise<string[]> {
     });
   }
   return args;
+}
+
+/** Mainnet RPC with a per-request timeout, so a stalled request fails instead of hanging the suite. */
+function mainnetConnection(): Connection {
+  return new Connection(MAINNET, {
+    commitment: 'confirmed',
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(30_000) }),
+  });
 }
 
 async function waitForValidator(conn: Connection, timeoutMs: number): Promise<void> {
@@ -140,7 +148,9 @@ describe('Jupiter /build composed with DepthGuard on a mainnet fork', function (
       dynamicSwap: 'false',
       maxBytes: String(1232 - GUARD_BYTES_BUDGET),
     });
-    const slot = await new Connection(MAINNET).getSlot('confirmed');
+    console.log('      jupiter /build ok');
+    const slot = await mainnetConnection().getSlot('confirmed');
+    console.log(`      mainnet slot ${slot}`);
     ledger = mkdtempSync(join(tmpdir(), 'depthguard-fork-'));
     const args = [
       '--reset', '--quiet', '--ledger', ledger,

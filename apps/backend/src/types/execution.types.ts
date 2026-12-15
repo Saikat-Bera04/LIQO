@@ -69,5 +69,54 @@ export interface Receipt {
   outputDelta: TokenDelta | null;
   /** (actual - quoted) / quoted × 100, when a quoted output was supplied. */
   realizedExecutionDeviationPct: number | null;
+  /** DepthGuard's on-chain ExecutionReceipt, when the transaction carried the guard. */
+  guard: GuardReceipt | null;
   checks: string[];
+}
+
+/** Decoded ExecutionReceipt event. Amounts are base units of the output mint. */
+export interface GuardReceipt {
+  programId: string;
+  user: string;
+  tradeId: string;
+  outputMint: string;
+  outputTokenAccount: string;
+  initialBalance: string;
+  finalBalance: string;
+  receivedAmount: string;
+  minimumOutput: string;
+  slot: string;
+}
+
+export interface GuardStatus {
+  programId: string;
+  /** Executable on the cluster behind the backend's RPC. Guarded orders require it. */
+  deployed: boolean;
+  checkedAt: string;
+  error?: string;
+}
+
+/** Jupiter /build route wrapped in begin_trade / finalize_trade, unsigned. */
+export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
+  /** `dg-<tradeId>`: pass to /api/trade/guarded-submit and /api/trade/receipt. */
+  requestId: string;
+  taker: string;
+  transaction: string;
+  lastValidBlockHeight: string;
+  guard: {
+    programId: string;
+    tradeId: string;
+    session: string;
+    outputTokenAccount: string;
+    /** Enforced on-chain by finalize_trade against the output account's balance change. */
+    minimumOutput: string;
+    computeUnitLimit: number;
+  };
+}
+
+export interface GuardedSubmitResult {
+  requestId: string;
+  signature: string;
+  /** Sent, not settled: confirm with POST /api/trade/receipt. */
+  note: string;
 }

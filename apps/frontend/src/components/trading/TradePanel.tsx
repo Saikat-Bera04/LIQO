@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
 import { ArrowUpDown } from 'lucide-react';
+import { useGuardStatus } from '@/hooks/useGuardStatus';
+import { useSwapExecution } from '@/hooks/useSwapExecution';
 import { useTradeQuote } from '@/hooks/useTradeQuote';
 import { useWallet } from '@/hooks/useWallet';
 import {
@@ -35,6 +38,7 @@ export function TradePanel({ tokens }: TradePanelProps) {
   const {
     phase,
     txSignature,
+    receipt,
     executionError,
     confirmedByUser,
     setPhase,
@@ -44,6 +48,13 @@ export function TradePanel({ tokens }: TradePanelProps) {
 
   const { connected, publicKey, connect } = useWallet();
   const { quote, quoteError, isFetchingQuote, fetchQuote } = useTradeQuote(tokens);
+  const executeSwap = useSwapExecution();
+  const guard = useGuardStatus();
+
+  // Guarded mode is only selectable while the backend's cluster has the program.
+  useEffect(() => {
+    if (!guard.available && protectionMode === 'anchor_guard') setProtectionMode('standard_min_out');
+  }, [guard.available, protectionMode, setProtectionMode]);
 
   const handleFetchQuote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,19 +66,17 @@ export function TradePanel({ tokens }: TradePanelProps) {
   };
 
   const handleExecuteSwap = async () => {
-    if (!quote || !confirmedByUser || !connected) return;
-    setPhase('failed');
-    setExecutionError(
-      'Swap transaction composition and Phantom signing will be enabled in Phase 4 once backend Jupiter v2 integration is active.'
-    );
+    if (!quote || !confirmedByUser || !connected || !publicKey) return;
+    if (Date.parse(quote.expiresAt) < Date.now()) {
+      setPhase('failed');
+      setExecutionError('Quote expired. Fetch a new quote before signing.');
+      return;
+    }
+    await executeSwap(publicKey);
   };
 
-  const canExecute =
-    Boolean(quote) &&
-    confirmedByUser &&
-    connected &&
-    phase !== 'awaiting_wallet_signature' &&
-    phase !== 'submitting';
+  const busy = ['building_order', 'awaiting_wallet_signature', 'submitting', 'verifying'].includes(phase);
+  const canExecute = Boolean(quote) && confirmedByUser && connected && !busy;
 
   return (
     <div className="space-y-4">
@@ -158,15 +167,22 @@ export function TradePanel({ tokens }: TradePanelProps) {
               />
               <span>Standard Jupiter Minimum-Output</span>
             </label>
-            <label className="flex items-center gap-2 text-[#0D0D0C]/45">
+            <label className={`flex items-center gap-2 ${guard.available ? 'text-[#0D0D0C]' : 'text-[#0D0D0C]/45'}`}>
               <input
                 type="radio"
                 name="protectionMode"
                 checked={protectionMode === 'anchor_guard'}
-                disabled
+                disabled={!guard.available || busy}
                 onChange={() => setProtectionMode('anchor_guard')}
               />
-              <span>Anchor Guard (Pending Phase 5)</span>
+              <span>
+                DepthGuard on-chain guard
+                {guard.loading
+                  ? ' (checking…)'
+                  : guard.available
+                    ? ''
+                    : ' (program not deployed on this network)'}
+              </span>
             </label>
           </div>
         </div>
@@ -174,7 +190,7 @@ export function TradePanel({ tokens }: TradePanelProps) {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="submit"
-            disabled={isFetchingQuote}
+            disabled={isFetchingQuote || busy}
             className="rounded-full border border-[#0D0D0C] bg-[#0D0D0C] px-4 py-2 text-xs font-medium text-[#FBF6EF] transition hover:bg-transparent hover:text-[#0D0D0C] disabled:opacity-50"
           >
             {isFetchingQuote ? 'Fetching Quote…' : 'Get Executable Quote'}
@@ -219,6 +235,7 @@ export function TradePanel({ tokens }: TradePanelProps) {
       <ExecutionStatus
         phase={phase}
         txSignature={txSignature}
+        receipt={receipt}
         error={executionError}
       />
     </div>

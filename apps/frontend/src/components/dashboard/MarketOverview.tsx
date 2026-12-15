@@ -2,10 +2,9 @@
 
 import { RefreshCw } from 'lucide-react';
 import { DataFreshness } from '@/components/common/DataFreshness';
-import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
-import { useMarketData } from '@/hooks/useMarketData';
+import { useMarketData, useTokenMarket } from '@/hooks/useMarketData';
 import { useMarketStore } from '@/stores/market.store';
 import { MarketStats } from './MarketStats';
 import { TokenSelector } from './TokenSelector';
@@ -14,13 +13,12 @@ import { PriceChart } from '@/components/market/PriceChart';
 import { MarketMetrics } from '@/components/market/MarketMetrics';
 
 export function MarketOverview() {
-  const { tokens, markets, provenance, loading, error, reload } = useMarketData();
+  const { tokens } = useMarketData();
   const { selectedBaseMint } = useMarketStore();
-
-  const selectedToken =
-    tokens.find((t) => t.mint === selectedBaseMint) ?? tokens[0] ?? null;
-  const activeMarket =
-    markets.find((m) => m.baseToken.mint === selectedBaseMint) ?? null;
+  const { market, analytics, provenance, loading, analyticsLoading, error, analyticsError, reload } =
+    useTokenMarket(selectedBaseMint);
+  const selectedToken = tokens.find((t) => t.mint === selectedBaseMint) ?? tokens[0] ?? null;
+  const vol = analytics?.volatility;
 
   return (
     <div className="space-y-4">
@@ -31,7 +29,7 @@ export function MarketOverview() {
         </div>
         <button
           type="button"
-          onClick={reload}
+          onClick={() => void reload()}
           className="inline-flex items-center gap-1.5 rounded-full border border-[#0D0D0C]/20 bg-white px-3.5 py-1.5 text-xs font-medium text-[#0D0D0C] transition hover:border-[#0D0D0C] hover:bg-[#0D0D0C] hover:text-[#FBF6EF]"
         >
           <RefreshCw className="h-3.5 w-3.5" />
@@ -40,28 +38,24 @@ export function MarketOverview() {
       </div>
 
       {loading ? <LoadingState label="Fetching backend market intelligence…" /> : null}
-      {error ? <ErrorState message={error} onRetry={reload} /> : null}
+      {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
 
       {!loading && !error ? (
         <>
-          <TokenHeader token={selectedToken} market={activeMarket} />
-          <MarketStats market={activeMarket} />
-
-          {!activeMarket ? (
-            <EmptyState
-              title="Live CoinGecko Onchain feed pending Phase 2"
-              description={
-                provenance?.note ??
-                'Market metrics and OHLCV candles are marked unavailable until Phase 2 CoinGecko Onchain ingestion is connected. No synthetic data is displayed.'
-              }
-            />
-          ) : null}
-
+          <TokenHeader token={selectedToken} market={market} />
+          <MarketStats market={market} analytics={analytics} />
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">
-              <PriceChart candles={[]} intervalLabel="1H" />
+              {analyticsLoading ? (
+                <LoadingState label="Loading price history…" />
+              ) : (
+                <PriceChart
+                  candles={vol?.candles ?? []}
+                  intervalLabel={vol?.frequency ?? (analyticsError ? 'unavailable' : '1 hour')}
+                />
+              )}
             </div>
-            <MarketMetrics market={activeMarket} />
+            <MarketMetrics analytics={analytics} />
           </div>
         </>
       ) : null}

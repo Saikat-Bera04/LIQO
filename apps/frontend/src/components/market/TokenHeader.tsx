@@ -1,9 +1,9 @@
-import type { MarketSummary, TokenInfo } from '@/types/market';
+import type { TokenInfo, TokenMarketResponse } from '@/types/market';
 import { formatAddress } from '@/lib/format';
 
 interface TokenHeaderProps {
   token: TokenInfo | null;
-  market: MarketSummary | null;
+  market: TokenMarketResponse | null;
 }
 
 export function TokenHeader({ token, market }: TokenHeaderProps) {
@@ -14,7 +14,7 @@ export function TokenHeader({ token, market }: TokenHeaderProps) {
       <div>
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-semibold text-[#0D0D0C]">
-            {market?.pair ?? `${token.symbol}/USDC`}
+            {token.symbol} · {token.name}
           </h1>
           <span className="rounded-full border border-[#0D0D0C]/15 bg-[#FBF6EF] px-2.5 py-0.5 font-mono text-[11px] text-[#0D0D0C]/70">
             {token.decimals} decimals
@@ -25,15 +25,10 @@ export function TokenHeader({ token, market }: TokenHeaderProps) {
         </p>
       </div>
 
-      {market ? (
-        <span className="rounded-full border border-[#0D0D0C]/20 bg-[#0D0D0C] px-3 py-1 text-xs font-medium text-[#FBF6EF]">
-          Risk: {market.riskLevel} ({market.riskScore}/100)
-        </span>
-      ) : (
-        <span className="rounded-full border border-[#0D0D0C]/15 bg-[#FBF6EF] px-3 py-1 text-xs text-[#0D0D0C]/65">
-          Risk: Pending Live Feed
-        </span>
-      )}
+      {/* Risk depends on trade size and pair, so it is shown per quote, not per token. */}
+      <span className="rounded-full border border-[#0D0D0C]/15 bg-[#FBF6EF] px-3 py-1 text-xs text-[#0D0D0C]/65">
+        {market ? market.summary.coverageNote : 'Risk is evaluated per trade'}
+      </span>
     </div>
   );
 }

@@ -1,24 +1,19 @@
 export type {
-  GuardedQuoteRequest,
-  GuardedQuoteResponse,
-  TradeRecord,
-  TradeStatus,
+  ExecuteResult,
+  GuardedOrderSummary,
+  GuardedSubmitResult,
+  GuardReceipt,
+  OrderSummary,
+  QuoteSummary,
+  Receipt,
+  TradeRequest,
 } from '@depthguard/shared-types';
-import type { GuardedQuoteResponse, TradeRecord } from '@depthguard/shared-types';
-
-export interface QuoteApiResponse {
-  quote: GuardedQuoteResponse;
-}
-
-export interface TradeListResponse {
-  trades: TradeRecord[];
-  note?: string;
-}
 
 export type ExecutionPhase =
   | 'idle'
   | 'quoting'
   | 'awaiting_confirmation'
+  | 'building_order'
   | 'awaiting_wallet_signature'
   | 'submitting'
   | 'verifying'

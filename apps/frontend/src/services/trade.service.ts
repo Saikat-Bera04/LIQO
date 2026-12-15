@@ -1,20 +1,21 @@
 import { apiRequest } from './api-client';
-import type {
-  GuardedQuoteRequest,
-  QuoteApiResponse,
-  TradeListResponse,
-} from '@/types/trade';
+import type { ExecuteResult, OrderSummary, QuoteSummary, Receipt, TradeRequest } from '@/types/trade';
+
+const post = <T>(path: string, body: unknown) =>
+  apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
 export const tradeService = {
-  createQuote: (payload: GuardedQuoteRequest) =>
-    apiRequest<QuoteApiResponse>('/quotes', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  listTrades: () => apiRequest<TradeListResponse>('/trades'),
-  verifyTransaction: (signature: string) =>
-    apiRequest<{ verified: boolean; signature: string }>('/trades/verify', {
-      method: 'POST',
-      body: JSON.stringify({ signature }),
-    }),
+  /** Executable Jupiter quote (no transaction). */
+  quote: (request: TradeRequest) => post<{ quote: QuoteSummary }>('/trade/quote', request),
+
+  /** Quote plus an unsigned transaction for `taker` to sign in their wallet. */
+  order: (request: TradeRequest & { taker: string }) => post<{ order: OrderSummary }>('/trade/order', request),
+
+  /** Submits the wallet-signed transaction once per order (backend rejects duplicates). */
+  execute: (signedTransaction: string, requestId: string) =>
+    post<{ execution: ExecuteResult }>('/trade/execute', { signedTransaction, requestId }),
+
+  /** Independent on-chain verification of a signature's balance changes. */
+  receipt: (body: { signature: string; owner: string; inputMint: string; outputMint: string; requestId?: string }) =>
+    post<{ receipt: Receipt }>('/trade/receipt', body),
 };

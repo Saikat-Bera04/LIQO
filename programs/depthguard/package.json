@@ -5,7 +5,7 @@
   "scripts": {
     "build": "anchor build && cp target/idl/depthguard.json idl/depthguard.json && cp target/types/depthguard.ts idl/depthguard.ts",
     "test": "anchor test",
-    "test:jupiter-fork": "ts-mocha -p ./tsconfig.json -t 1000000 tests/jupiter/*.ts",
+    "test:jupiter-fork": "ts-mocha -p ./tsconfig.json -t 1000000 --exit tests/jupiter/*.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

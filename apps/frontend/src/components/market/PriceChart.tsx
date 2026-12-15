@@ -18,6 +18,10 @@ interface PriceChartProps {
 }
 
 export function PriceChart({ candles, intervalLabel }: PriceChartProps) {
+  const fmt = (ms: number) =>
+    new Date(ms).toLocaleString('en-US', { hour12: false, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  // Numeric time axis: hour labels repeat across days and would collapse as categories.
+  const data = candles.map((c) => ({ ...c, time: c.timestamp * 1000 }));
   return (
     <div className="liqo-box p-4">
       <div className="mb-3 flex items-center justify-between">
@@ -37,10 +41,14 @@ export function PriceChart({ candles, intervalLabel }: PriceChartProps) {
       ) : (
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={candles}>
+            <AreaChart data={data}>
               <CartesianGrid stroke="rgba(13,13,12,0.08)" strokeDasharray="3 3" />
               <XAxis
-                dataKey="timestamp"
+                dataKey="time"
+                type="number"
+                scale="time"
+                domain={['dataMin', 'dataMax']}
+                tickFormatter={fmt}
                 tick={{ fill: '#5c6573', fontSize: 11 }}
                 axisLine={{ stroke: 'rgba(13,13,12,0.14)' }}
               />
@@ -50,6 +58,7 @@ export function PriceChart({ candles, intervalLabel }: PriceChartProps) {
                 domain={['auto', 'auto']}
               />
               <Tooltip
+                labelFormatter={(v) => fmt(Number(v))}
                 contentStyle={{
                   backgroundColor: '#FFFFFF',
                   borderColor: 'rgba(13,13,12,0.15)',
@@ -61,6 +70,7 @@ export function PriceChart({ candles, intervalLabel }: PriceChartProps) {
               <Area
                 type="monotone"
                 dataKey="close"
+                isAnimationActive={false}
                 stroke="#0D0D0C"
                 fill="rgba(246, 222, 104, 0.35)"
                 strokeWidth={1.75}

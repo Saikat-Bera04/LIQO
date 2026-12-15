@@ -64,3 +64,10 @@ export function baseUnitsToDecimal(baseUnits: string, decimals: number): string 
   const fracPart = padded.slice(padded.length - decimals).replace(/0+$/, '');
   return fracPart ? `${intPart}.${fracPart}` : intPart;
 }
+
+/** Parses a backend decimal string; null stays null (unavailable is not zero). */
+export function toNumber(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}

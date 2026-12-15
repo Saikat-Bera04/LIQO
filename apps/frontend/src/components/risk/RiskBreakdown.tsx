@@ -10,10 +10,17 @@ import {
   YAxis,
 } from 'recharts';
 import { EmptyState } from '@/components/common/EmptyState';
-import type { RiskAssessment } from '@/types/risk';
+import type { RiskAnalysisResponse } from '@/types/risk';
 
-export function RiskBreakdown({ assessment }: { assessment: RiskAssessment | null }) {
-  if (!assessment) {
+const LABELS: Record<string, string> = {
+  liquidityPressure: 'Liquidity',
+  volatility: 'Volatility',
+  concentration: 'Concentration',
+  quoteDeviation: 'Quote deviation',
+};
+
+export function RiskBreakdown({ analysis }: { analysis: RiskAnalysisResponse | null }) {
+  if (!analysis) {
     return (
       <EmptyState
         title="Risk breakdown unavailable"
@@ -22,11 +29,15 @@ export function RiskBreakdown({ assessment }: { assessment: RiskAssessment | nul
     );
   }
 
-  const data = [
-    { factor: 'Liquidity (35%)', score: assessment.liquidityScore },
-    { factor: 'Volatility (15%)', score: assessment.volatilityScore },
-    { factor: 'Concentration (15%)', score: assessment.concentrationScore },
-  ];
+  // Missing components are listed, not drawn as 0.
+  const components = analysis.risk.components;
+  const data = components
+    .filter((c) => c.score !== null)
+    .map((c) => ({
+      factor: `${LABELS[c.component] ?? c.component} (${Math.round(c.weight * 100)}%) · ${c.score}`,
+      score: c.score,
+    }));
+  const missing = components.filter((c) => c.score === null);
 
   return (
     <div className="liqo-box p-4">
@@ -46,7 +57,7 @@ export function RiskBreakdown({ assessment }: { assessment: RiskAssessment | nul
             <YAxis
               type="category"
               dataKey="factor"
-              width={130}
+              width={170}
               tick={{ fill: '#5c6573', fontSize: 11 }}
               axisLine={{ stroke: 'rgba(13,13,12,0.14)' }}
             />
@@ -63,6 +74,15 @@ export function RiskBreakdown({ assessment }: { assessment: RiskAssessment | nul
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {missing.length > 0 ? (
+        <ul className="mt-3 space-y-1 text-[11px] text-[#b45309]">
+          {missing.map((c) => (
+            <li key={c.component}>
+              {LABELS[c.component] ?? c.component} unavailable: {c.missingReason ?? c.explanation}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

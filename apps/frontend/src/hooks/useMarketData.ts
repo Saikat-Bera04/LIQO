@@ -1,49 +1,36 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { SUPPORTED_SOLANA_TOKENS } from '@depthguard/config';
 import { marketService } from '@/services/market.service';
-import { useMarketStore } from '@/stores/market.store';
-import type { DataProvenance, MarketSummary, TokenInfo } from '@/types/market';
+import { provenanceOf } from '@/lib/provenance';
+import type { TokenInfo } from '@/types/market';
+import { useApi } from './useApi';
 
+const TOKENS: TokenInfo[] = SUPPORTED_SOLANA_TOKENS.map((t) => ({ ...t }));
+
+/** Tokens the app trades. Static config: mints and decimals never come from a price feed. */
 export function useMarketData() {
-  const { setSupportedTokens } = useMarketStore();
-  const [tokens, setTokens] = useState<TokenInfo[]>([]);
-  const [markets, setMarkets] = useState<MarketSummary[]>([]);
-  const [provenance, setProvenance] = useState<DataProvenance | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  return { tokens: TOKENS };
+}
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [tokensRes, marketsRes] = await Promise.all([
-        marketService.getSupportedTokens(),
-        marketService.getMarkets(),
-      ]);
-      setTokens(tokensRes.tokens);
-      setSupportedTokens(tokensRes.tokens);
-      setMarkets(marketsRes.markets);
-      setProvenance(marketsRes.provenance);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to load market intelligence.'
-      );
-      setProvenance({
-        status: 'unavailable',
-        source: 'depthguard-backend',
-        fetchedAt: null,
-        stale: true,
-        note: 'Backend unreachable or returned an error.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [setSupportedTokens]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  return { tokens, markets, provenance, loading, error, reload: load };
+/** Reference price, liquidity summary and price history for one token. */
+export function useTokenMarket(mint: string) {
+  const market = useApi(() => marketService.getTokenMarket(mint), `market:${mint}`);
+  const analytics = useApi(() => marketService.getTokenAnalytics(mint), `analytics:${mint}`);
+  return {
+    market: market.data,
+    analytics: analytics.data,
+    provenance: market.error
+      ? provenanceOf('coingecko-onchain', null, false, market.error)
+      : market.data
+        ? provenanceOf('coingecko-onchain', market.data.fetchedAt, market.data.cached)
+        : null,
+    loading: market.loading,
+    analyticsLoading: analytics.loading,
+    error: market.error,
+    analyticsError: analytics.error,
+    reload: async () => {
+      await Promise.all([market.reload(), analytics.reload()]);
+    },
+  };
 }

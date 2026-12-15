@@ -2,7 +2,8 @@
 
 import { create } from 'zustand';
 import { DEFAULT_BASE_MINT, DEFAULT_QUOTE_MINT } from '@/lib/constants';
-import type { ExecutionPhase, GuardedQuoteResponse } from '@/types/trade';
+import type { RiskAnalysisResponse } from '@/types/risk';
+import type { ExecutionPhase, QuoteSummary, Receipt } from '@/types/trade';
 
 interface TradeFormState {
   inputMint: string;
@@ -37,30 +38,39 @@ export const useTradeFormStore = create<TradeFormState>((set) => ({
 }));
 
 interface QuoteState {
-  quote: GuardedQuoteResponse | null;
+  quote: QuoteSummary | null;
   quoteError: string | null;
   isFetchingQuote: boolean;
-  setQuote: (quote: GuardedQuoteResponse | null) => void;
+  /** Risk analysis for the same trade; independent of the quote succeeding. */
+  risk: RiskAnalysisResponse | null;
+  riskError: string | null;
+  setQuote: (quote: QuoteSummary | null) => void;
   setQuoteError: (error: string | null) => void;
   setIsFetchingQuote: (loading: boolean) => void;
+  setRisk: (risk: RiskAnalysisResponse | null, riskError?: string | null) => void;
 }
 
 export const useQuoteStore = create<QuoteState>((set) => ({
   quote: null,
   quoteError: null,
   isFetchingQuote: false,
+  risk: null,
+  riskError: null,
   setQuote: (quote) => set({ quote }),
   setQuoteError: (quoteError) => set({ quoteError }),
   setIsFetchingQuote: (isFetchingQuote) => set({ isFetchingQuote }),
+  setRisk: (risk, riskError = null) => set({ risk, riskError }),
 }));
 
 interface ExecutionState {
   phase: ExecutionPhase;
   txSignature: string | null;
+  receipt: Receipt | null;
   executionError: string | null;
   confirmedByUser: boolean;
   setPhase: (phase: ExecutionPhase) => void;
   setTxSignature: (sig: string | null) => void;
+  setReceipt: (receipt: Receipt | null) => void;
   setExecutionError: (error: string | null) => void;
   setConfirmedByUser: (confirmed: boolean) => void;
   resetExecution: () => void;
@@ -69,16 +79,19 @@ interface ExecutionState {
 export const useExecutionStore = create<ExecutionState>((set) => ({
   phase: 'idle',
   txSignature: null,
+  receipt: null,
   executionError: null,
   confirmedByUser: false,
   setPhase: (phase) => set({ phase }),
   setTxSignature: (txSignature) => set({ txSignature }),
+  setReceipt: (receipt) => set({ receipt }),
   setExecutionError: (executionError) => set({ executionError }),
   setConfirmedByUser: (confirmedByUser) => set({ confirmedByUser }),
   resetExecution: () =>
     set({
       phase: 'idle',
       txSignature: null,
+      receipt: null,
       executionError: null,
       confirmedByUser: false,
     }),

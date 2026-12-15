@@ -8,7 +8,6 @@ interface DataFreshnessProps {
 const STATUS_STYLES: Record<string, string> = {
   live: 'border-[#15803d]/30 bg-[#15803d]/10 text-[#15803d]',
   cached: 'border-[#b45309]/30 bg-[#b45309]/10 text-[#b45309]',
-  simulated: 'border-[#0D0D0C]/20 bg-[#0D0D0C]/5 text-[#0D0D0C]/70',
   unavailable: 'border-[#b91c1c]/30 bg-[#b91c1c]/10 text-[#b91c1c]',
 };
 

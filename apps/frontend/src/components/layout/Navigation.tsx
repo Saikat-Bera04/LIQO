@@ -6,6 +6,7 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart3,
+  BookOpen,
   Clock,
   LayoutDashboard,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ export const NAV_ITEMS = [
   { href: '/analytics', label: 'Analytics', icon: Activity },
   { href: '/execute', label: 'Execute', icon: ArrowLeftRight },
   { href: '/history', label: 'History', icon: Clock },
+  { href: '/docs', label: 'Docs', icon: BookOpen },
 ] as const;
 
 interface NavigationProps {

@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { BentoTechGrid } from './BentoTechGrid';
 import { LiqoLogoMark } from './ChainLogos';
+import { LiqoParallaxFooter } from './LiqoParallaxFooter';
 import { MovableCardStrip } from './MovableCardStrip';
 import { TraderWorkflowSection } from './TraderWorkflowSection';
 import './liqo-landing.css';
@@ -417,37 +418,8 @@ export function LiqoLanding() {
       {/* Fold 4: Trader Workflow & On-Chain Protection Breakdown */}
       <TraderWorkflowSection />
 
-      {/* Footer */}
-      <footer className="border-t border-[#0D0D0C]/10 bg-[#FBF6EF] px-6 py-10">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <LiqoLogoMark className="h-6 w-6" />
-            <span className="text-base font-semibold tracking-tight text-[#0D0D0C]">
-              liqo
-            </span>
-            <span className="text-xs text-[#0D0D0C]/50">
-              · Solana Liquidity &amp; Execution Intelligence
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#0D0D0C]/70">
-            <Link href="/terminal" className="hover:text-[#0D0D0C]">
-              Overview
-            </Link>
-            <Link href="/markets" className="hover:text-[#0D0D0C]">
-              Markets
-            </Link>
-            <Link href="/analytics" className="hover:text-[#0D0D0C]">
-              Analytics
-            </Link>
-            <Link href="/execute" className="hover:text-[#0D0D0C]">
-              Execute
-            </Link>
-            <Link href="/history" className="hover:text-[#0D0D0C]">
-              History
-            </Link>
-          </div>
-        </div>
-      </footer>
+      {/* Fold 5: Parallax Footer */}
+      <LiqoParallaxFooter />
     </div>
   );
 }

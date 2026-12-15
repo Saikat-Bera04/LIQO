@@ -11,24 +11,26 @@ import {
   YAxis,
 } from 'recharts';
 import { EmptyState } from '@/components/common/EmptyState';
-import type { PoolDepthMetric } from '@/types/market';
+import type { NormalizedPool } from '@/types/market';
+import { toNumber } from '@/lib/format';
 
-export function PoolComparison({ pools }: { pools: PoolDepthMetric[] }) {
-  const data = pools.map((p) => ({
-    dex: p.dex,
-    bidDepth: p.bidDepth2PctUsd,
-    askDepth: p.askDepth2PctUsd,
+/** Reported liquidity vs 24h volume per pool (top 8 by volume). */
+export function PoolComparison({ pools }: { pools: NormalizedPool[] }) {
+  const data = pools.slice(0, 8).map((p) => ({
+    dex: `${p.dex ?? '?'} ${p.name ?? ''}`.trim(),
+    liquidity: toNumber(p.liquidityUsd),
+    volume: toNumber(p.volume24hUsd),
   }));
 
   return (
     <div className="liqo-box liqo-box-sage p-4">
       <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-[#0D0D0C]/55">
-        Pool Depth Comparison (±2% USD)
+        Pool Liquidity vs 24h Volume (USD)
       </h2>
       {data.length === 0 ? (
         <EmptyState
           title="Pool comparison unavailable"
-          description="Cross-DEX depth comparison requires at least one observed pool from the backend."
+          description="Comparison requires at least one observed pool from the backend."
         />
       ) : (
         <div className="h-56 w-full">
@@ -54,8 +56,8 @@ export function PoolComparison({ pools }: { pools: PoolDepthMetric[] }) {
                 }}
               />
               <Legend wrapperStyle={{ fontSize: '11px' }} />
-              <Bar dataKey="bidDepth" name="-2% Bid" fill="#15803d" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="askDepth" name="+2% Ask" fill="#b91c1c" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="liquidity" name="Liquidity" fill="#15803d" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="volume" name="24h Volume" fill="#0D0D0C" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

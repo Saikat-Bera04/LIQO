@@ -1,11 +1,11 @@
 'use client';
 
-import type { GuardedQuoteResponse } from '@/types/trade';
+import type { QuoteSummary } from '@/types/trade';
 import type { TokenInfo } from '@/types/market';
 import { baseUnitsToDecimal, formatAddress } from '@/lib/format';
 
 interface SwapSummaryProps {
-  quote: GuardedQuoteResponse | null;
+  quote: QuoteSummary | null;
   tokens: TokenInfo[];
   walletAddress: string | null;
   protectionMode: 'standard_min_out' | 'anchor_guard';
@@ -42,7 +42,7 @@ export function SwapSummary({
           <span className="text-[#0D0D0C]/60">Protection</span>
           <span className="text-[#0D0D0C]">
             {protectionMode === 'anchor_guard'
-              ? 'Anchor Execution Guard (Unavailable)'
+              ? 'DepthGuard on-chain guard (not deployed)'
               : 'Standard Jupiter Minimum-Output'}
           </span>
         </div>
@@ -55,7 +55,7 @@ export function SwapSummary({
         <div className="flex justify-between">
           <span className="text-[#0D0D0C]/60">Min Receive</span>
           <span className="font-semibold text-[#15803d]">
-            {baseUnitsToDecimal(quote.otherAmountThreshold, outToken?.decimals ?? 6)}{' '}
+            {baseUnitsToDecimal(quote.minOutAmount, outToken?.decimals ?? 6)}{' '}
             {outToken?.symbol}
           </span>
         </div>

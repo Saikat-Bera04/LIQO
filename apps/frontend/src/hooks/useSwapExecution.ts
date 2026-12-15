@@ -1,0 +1,109 @@
+'use client';
+
+import { useCallback } from 'react';
+import { VersionedTransaction } from '@solana/web3.js';
+import { getPhantomProvider } from '@/lib/solana';
+import { saveTrade } from '@/lib/history';
+import { tradeService } from '@/services/trade.service';
+import { useExecutionStore, useQuoteStore, useTradeFormStore } from '@/stores/trade.store';
+import type { Receipt } from '@/types/trade';
+
+const RECEIPT_ATTEMPTS = 15;
+const RECEIPT_INTERVAL_MS = 2_000;
+
+const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Order → Phantom signature → one submission → on-chain receipt.
+ * The backend never signs: the wallet holder authorizes every swap, and
+ * success is only reported once the receipt endpoint confirms the balance change.
+ */
+export function useSwapExecution() {
+  const { slippageBps } = useTradeFormStore();
+  const { quote } = useQuoteStore();
+  const { setPhase, setTxSignature, setReceipt, setExecutionError } = useExecutionStore();
+
+  return useCallback(
+    async (owner: string) => {
+      const provider = getPhantomProvider();
+      if (!quote || !provider?.signTransaction) {
+        setPhase('failed');
+        setExecutionError('Phantom with transaction signing is required.');
+        return;
+      }
+      // Trade exactly what was quoted and reviewed, even if the form changed since.
+      const { inputMint, outputMint } = quote;
+      setExecutionError(null);
+      setTxSignature(null);
+      setReceipt(null);
+
+      try {
+        setPhase('building_order');
+        const { order } = await tradeService.order({
+          inputMint,
+          outputMint,
+          amount: quote.inAmount,
+          slippageBps,
+          taker: owner,
+        });
+        // The order is a fresh quote: never sign for less than the user reviewed.
+        if (BigInt(order.minOutAmount) < BigInt(quote.minOutAmount)) {
+          throw new Error('The price moved: the order’s minimum output is below the reviewed quote. Fetch a new quote.');
+        }
+
+        setPhase('awaiting_wallet_signature');
+        const tx = VersionedTransaction.deserialize(fromBase64(order.transaction));
+        const signed = await provider.signTransaction(tx);
+
+        setPhase('submitting');
+        const { execution } = await tradeService.execute(toBase64(signed.serialize()), order.requestId);
+        if (!execution.signature) {
+          throw new Error(execution.error ?? 'Jupiter did not return a transaction signature.');
+        }
+        setTxSignature(execution.signature);
+        saveTrade({
+          signature: execution.signature,
+          owner,
+          inputMint,
+          outputMint,
+          inAmount: order.inAmount,
+          quotedOutAmount: order.outAmount,
+          minOutAmount: order.minOutAmount,
+          requestId: order.requestId,
+          submittedAt: new Date().toISOString(),
+        });
+
+        setPhase('verifying');
+        let receipt: Receipt | null = null;
+        for (let i = 0; i < RECEIPT_ATTEMPTS; i++) {
+          ({ receipt } = await tradeService.receipt({
+            signature: execution.signature,
+            owner,
+            inputMint,
+            outputMint,
+            requestId: order.requestId,
+          }));
+          if (receipt.status !== 'pending' && receipt.status !== 'not_found') break;
+          await sleep(RECEIPT_INTERVAL_MS);
+        }
+        setReceipt(receipt);
+        if (receipt?.status === 'success') {
+          setPhase('verified');
+        } else {
+          setPhase('failed');
+          setExecutionError(
+            receipt?.status === 'pending' || receipt?.status === 'not_found'
+              ? 'Not confirmed yet. Check the History page later; it re-verifies on-chain.'
+              : `On-chain verification: ${receipt?.status ?? 'unknown'}.`
+          );
+        }
+      } catch (err) {
+        setPhase('failed');
+        setExecutionError(err instanceof Error ? err.message : 'Execution failed.');
+      }
+    },
+    [quote, setExecutionError, setPhase, setReceipt, setTxSignature, slippageBps]
+  );
+}

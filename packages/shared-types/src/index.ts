@@ -1,8 +1,13 @@
-export type DataStatus = 'live' | 'cached' | 'simulated' | 'unavailable';
+/**
+ * Response contracts of the DepthGuard backend (apps/backend), mirrored from
+ * its types. Decimal values arrive as strings to preserve precision; `null`
+ * means unavailable, never zero.
+ */
 
-export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+// ---------------------------------------------------------------------------
+// Frontend view helpers
 
-export type TradeStatus = 'PENDING' | 'FINALIZED' | 'CANCELLED' | 'FAILED';
+export type DataStatus = 'live' | 'cached' | 'unavailable';
 
 export interface DataProvenance {
   status: DataStatus;
@@ -17,91 +22,284 @@ export interface TokenInfo {
   symbol: string;
   name: string;
   decimals: number;
-  priceUsd?: number;
 }
 
-export interface MarketSummary {
-  id: string;
-  pair: string;
-  baseToken: TokenInfo;
-  quoteToken: TokenInfo;
-  priceUsd: number;
-  change24hPct: number;
-  volume24hUsd: number;
-  tvlUsd: number;
-  riskLevel: RiskLevel;
-  riskScore: number;
-  provenance: DataProvenance;
-}
-
-export interface PoolDepthMetric {
-  poolAddress: string;
-  dex: string;
-  pair: string;
-  tvlUsd: number;
-  bidDepth2PctUsd: number;
-  askDepth2PctUsd: number;
-  concentrationScore: number;
-  provenance: DataProvenance;
-}
-
-export interface RiskAssessment {
-  pair: string;
-  tradeSizeUsd: number;
-  volatilityScore: number;
-  liquidityScore: number;
-  concentrationScore: number;
-  priceImpactBps: number;
-  priceDeviationBps: number;
-  compositeScore: number;
-  level: RiskLevel;
-  warnings: string[];
-  recommendedMaxSizeUsd: number;
-  provenance: DataProvenance;
-}
-
-export interface GuardedQuoteRequest {
-  inputMint: string;
-  outputMint: string;
-  amount: string; // Integer base units string
-  slippageBps: number;
-}
-
-export interface GuardedQuoteResponse {
-  quoteId: string;
-  inputMint: string;
-  outputMint: string;
-  inAmount: string;
-  outAmount: string;
-  otherAmountThreshold: string;
-  estimatedPriceImpactBps: number;
-  riskAssessment: RiskAssessment | null;
-  expiresAt: string;
-  provenance: DataProvenance;
-}
-
-export interface TradeRecord {
-  id: string;
-  trader: string;
-  inputMint: string;
-  outputMint: string;
-  inAmount: string;
-  minOutAmount: string;
-  actualOutAmount?: string;
-  status: TradeStatus;
-  txSignature?: string;
-  createdAt: string;
-  updatedAt: string;
-}
+// ---------------------------------------------------------------------------
+// GET /api/health
 
 export interface HealthResponse {
   status: 'ok' | 'degraded';
   service: string;
   timestamp: string;
   integrations: {
-    coingeckoConfigured: boolean;
-    heliusConfigured: boolean;
-    jupiterConfigured: boolean;
-    programId: string;
+    coingecko: { configured: boolean; plan: string };
+    jupiter: { apiKeyConfigured: boolean };
+    rpc: { ok: boolean; provider: string; health?: string; slot?: number; latencyMs?: number; error?: string };
   };
+}
+
+// ---------------------------------------------------------------------------
+// Pools and markets
+
+export interface TokenRef {
+  mint: string;
+  symbol: string | null;
+  name: string | null;
+  decimals: number | null;
+}
+
+export interface NormalizedPool {
+  source: 'coingecko-onchain';
+  network: string;
+  address: string;
+  name: string | null;
+  dex: string | null;
+  baseToken: TokenRef;
+  quoteToken: TokenRef;
+  baseTokenPriceUsd: string | null;
+  quoteTokenPriceUsd: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  priceChange24hPct: string | null;
+  transactions24h: number | null;
+  transactions1h: number | null;
+  poolCreatedAt: string | null;
+  fetchedAt: string;
+  missingFields: string[];
+}
+
+export interface ExcludedPool {
+  address: string;
+  reason: string;
+}
+
+export interface ReferencePriceOk {
+  status: 'ok';
+  mint: string;
+  priceUsd: string;
+  method: string;
+  poolsUsed: { address: string; priceUsd: string; liquidityUsd: string; weight: number }[];
+  excluded: ExcludedPool[];
+  medianPriceUsd: string;
+  dispersionPct: number;
+  fetchedAt: string;
+  decimals: number | null;
+  symbol: string | null;
+}
+
+export interface ReferencePriceInsufficient {
+  status: 'insufficient_data';
+  mint: string;
+  reason: string;
+  excluded: ExcludedPool[];
+  fetchedAt: string;
+  decimals: number | null;
+  symbol: string | null;
+}
+
+export type ReferencePrice = ReferencePriceOk | ReferencePriceInsufficient;
+
+export interface PoolConcentration {
+  shares: { address: string; liquidityUsd: string; share: number }[];
+  /** Herfindahl–Hirschman index over pool liquidity shares, 0..1. */
+  hhi: number | null;
+  poolsUsed: number;
+  totalLiquidityUsd: string;
+  duplicatesRemoved: number;
+  invalidExcluded: number;
+}
+
+/** GET /api/markets/token/:mint */
+export interface TokenMarketResponse {
+  network: string;
+  mint: string;
+  fetchedAt: string;
+  cached: boolean;
+  referencePrice: ReferencePrice;
+  summary: {
+    poolsReturned: number;
+    eligiblePools: number;
+    observedLiquidityUsd: string;
+    volume24hUsd: string;
+    concentration: PoolConcentration;
+    excludedPools: ExcludedPool[];
+    coverageNote: string;
+  };
+}
+
+/** GET /api/pools/token/:mint */
+export interface TokenPoolsResponse {
+  mint: string;
+  page: number;
+  sort: string;
+  fetchedAt: string;
+  cached: boolean;
+  pools: NormalizedPool[];
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/analytics/:mint
+
+export interface OhlcvCandle {
+  /** Unix seconds. */
+  timestamp: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface VolatilityAnalytics {
+  sigma?: number | null;
+  returnsUsed?: number;
+  window?: number;
+  poolAddress?: string;
+  frequency?: string;
+  annualized?: number | null;
+  annualizationAssumption?: string;
+  candles?: OhlcvCandle[];
+  fetchedAt?: string;
+  missingReason?: string;
+}
+
+export interface TokenAnalyticsResponse {
+  mint: string;
+  network: string;
+  fetchedAt: string;
+  referencePrice: ReferencePrice;
+  concentration: PoolConcentration;
+  primaryPool: NormalizedPool | null;
+  eligiblePools: number;
+  excludedPools: ExcludedPool[];
+  volatility: VolatilityAnalytics;
+  trades: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/risk/analyze
+
+export type RiskClass = 'Low' | 'Moderate' | 'High' | 'Critical';
+export type RiskComponent = 'liquidityPressure' | 'volatility' | 'concentration' | 'quoteDeviation';
+
+export interface ComponentScore {
+  component: RiskComponent;
+  weight: number;
+  rawValue: number | null;
+  /** 0–100; null = unavailable, never silently zero. */
+  score: number | null;
+  explanation: string;
+  missingReason?: string;
+}
+
+export interface RiskResult {
+  score: number | null;
+  scoreRange: { min: number; max: number } | null;
+  classification: RiskClass | 'Indeterminate';
+  atLeast: RiskClass | null;
+  dataQuality: 'complete' | 'partial' | 'insufficient';
+  components: ComponentScore[];
+  missing: string[];
+  warnings: string[];
+  disclaimer: string;
+}
+
+export interface TradeRequest {
+  inputMint: string;
+  outputMint: string;
+  /** Integer base units. */
+  amount: string;
+  slippageBps: number;
+}
+
+export interface RiskAnalysisResponse {
+  request: TradeRequest;
+  risk: RiskResult;
+  metrics: {
+    tradeNotionalUsd: string | null;
+    liquidityPressure: { ratio: number; percentage: number; interpretation: string; poolsObserved: number } | null;
+    concentration: PoolConcentration | null;
+    volatility: { sigma: number | null; frequency?: string; returnsUsed?: number } | null;
+    quoteDeviation: { deviationPct: number; signedDeviationPct: number; quotePrice: string; referencePrice: string } | null;
+    priceImpact: { estimatedImpactPct: number | null; quoteToReferenceDeviationPct: number | null } | null;
+  };
+  referencePrices: { input: ReferencePrice | null; output: ReferencePrice | null };
+  quote: QuoteSummary | null;
+  sourceTimestamps: Record<string, string | null>;
+}
+
+// ---------------------------------------------------------------------------
+// Trade: POST /api/trade/quote | order | execute | receipt
+
+export interface RouteHop {
+  ammKey: string;
+  label: string;
+  inputMint: string;
+  outputMint: string;
+  inAmount: string;
+  outAmount: string;
+  percent: number | null;
+}
+
+export interface QuoteSummary {
+  source: 'jupiter-swap-v2';
+  requestId: string;
+  inputMint: string;
+  outputMint: string;
+  inAmount: string;
+  outAmount: string;
+  /** Minimum output after slippage (base units). */
+  minOutAmount: string;
+  slippageBps: number | null;
+  /** Percent. */
+  priceImpactPct: number | null;
+  inUsdValue: number | null;
+  outUsdValue: number | null;
+  router: string | null;
+  route: RouteHop[];
+  fetchedAt: string;
+  expiresAt: string;
+}
+
+export interface OrderSummary extends QuoteSummary {
+  taker: string;
+  /** Unsigned base64 transaction for the wallet to sign. */
+  transaction: string;
+  lastValidBlockHeight: string | null;
+}
+
+export interface ExecuteResult {
+  requestId: string;
+  status: 'Success' | 'Failed';
+  signature: string | null;
+  code: number | null;
+  error: string | null;
+  slot: string | null;
+  note: string;
+}
+
+export interface TokenDelta {
+  mint: string;
+  delta: string;
+  method: string;
+}
+
+export interface Receipt {
+  signature: string;
+  owner: string;
+  status: 'success' | 'failed' | 'pending' | 'not_found' | 'below_minimum';
+  confirmationStatus: 'processed' | 'confirmed' | 'finalized' | null;
+  slot: number | null;
+  blockTime: string | null;
+  ownerSigned: boolean | null;
+  onChainError: unknown;
+  feeLamports: number | null;
+  inputDelta: TokenDelta | null;
+  outputDelta: TokenDelta | null;
+  realizedExecutionDeviationPct: number | null;
+  checks: string[];
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; details?: unknown; requestId?: string };
 }

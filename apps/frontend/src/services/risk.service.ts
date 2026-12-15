@@ -1,10 +1,11 @@
 import { apiRequest } from './api-client';
-import type { RiskEvaluationResponse } from '@/types/risk';
+import type { RiskAnalysisResponse } from '@/types/risk';
+import type { TradeRequest } from '@/types/trade';
 
 export const riskService = {
-  evaluate: (pair: string, tradeSizeUsd: number, slippageBps = 50) =>
-    apiRequest<RiskEvaluationResponse>('/risk/evaluate', {
+  analyze: (request: TradeRequest) =>
+    apiRequest<RiskAnalysisResponse>('/risk/analyze', {
       method: 'POST',
-      body: JSON.stringify({ pair, tradeSizeUsd, slippageBps }),
+      body: JSON.stringify(request),
     }),
 };

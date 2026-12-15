@@ -1,55 +1,51 @@
-import { env } from '../../config/env.js';
-
-export interface JupiterQuoteResult {
-  inputMint: string;
-  outputMint: string;
-  inAmount: string;
-  outAmount: string;
-  priceImpactPct: number;
-}
+import type { OrderSummary, QuoteSummary } from '../../types/execution.types.js';
+import { AppError } from '../../utils/errors.js';
+import { jupiterClient, type JupiterClient, type JupiterOrder, type OrderParams } from './jupiter.client.js';
+import { toQuoteSummary } from './jupiter.mapper.js';
 
 export class JupiterService {
-  async getQuote(
-    inputMint: string,
-    outputMint: string,
-    amount: string,
-    slippageBps: number
-  ): Promise<JupiterQuoteResult> {
-    try {
-      const url = new URL(`${env.JUPITER_API_URL}/quote`);
-      url.searchParams.set('inputMint', inputMint);
-      url.searchParams.set('outputMint', outputMint);
-      url.searchParams.set('amount', amount);
-      url.searchParams.set('slippageBps', String(slippageBps));
+  constructor(private readonly client: JupiterClient = jupiterClient) {}
 
-      const res = await fetch(url.toString());
-      if (res.ok) {
-        const data = (await res.json()) as {
-          outAmount?: string;
-          priceImpactPct?: string | number;
-        };
-        if (data.outAmount) {
-          return {
-            inputMint,
-            outputMint,
-            inAmount: amount,
-            outAmount: data.outAmount,
-            priceImpactPct: Number(data.priceImpactPct ?? 0),
-          };
-        }
-      }
-    } catch {
-      // Fallback to deterministic local estimate when offline
+  /** Quote only (no taker): nothing to sign. */
+  async quote(p: Omit<OrderParams, 'taker'>): Promise<QuoteSummary> {
+    assertDistinctMints(p.inputMint, p.outputMint);
+    const raw = await this.client.order(p);
+    assertMatchesRequest(raw, p);
+    return toQuoteSummary(raw);
+  }
+
+  /** Quote + unsigned transaction for `taker` to sign in their wallet. */
+  async order(p: OrderParams & { taker: string }): Promise<OrderSummary> {
+    assertDistinctMints(p.inputMint, p.outputMint);
+    const raw = await this.client.order(p);
+    assertMatchesRequest(raw, p);
+    if (!raw.transaction) {
+      throw new AppError(422, raw.errorMessage ?? 'Jupiter could not build a transaction for this order', 'ORDER_NOT_BUILDABLE', {
+        jupiterErrorCode: raw.errorCode ?? null,
+      });
     }
-
     return {
-      inputMint,
-      outputMint,
-      inAmount: amount,
-      outAmount: amount,
-      priceImpactPct: 0.0015,
+      ...toQuoteSummary(raw),
+      taker: p.taker,
+      transaction: raw.transaction,
+      lastValidBlockHeight: raw.lastValidBlockHeight != null ? String(raw.lastValidBlockHeight) : null,
     };
   }
+
+  execute(signedTransaction: string, requestId: string) {
+    return this.client.execute(signedTransaction, requestId);
+  }
+}
+
+function assertDistinctMints(a: string, b: string): void {
+  if (a === b) throw new AppError(400, 'inputMint and outputMint must differ', 'VALIDATION_ERROR');
+}
+
+function assertMatchesRequest(raw: JupiterOrder, p: OrderParams): void {
+  if (raw.inputMint !== p.inputMint || raw.outputMint !== p.outputMint || raw.inAmount !== p.amount) {
+    throw new AppError(502, 'Jupiter response does not match the requested swap', 'UPSTREAM_MISMATCH');
+  }
+  if (BigInt(raw.outAmount) <= 0n) throw new AppError(422, 'Jupiter found no route with positive output', 'NO_ROUTE');
 }
 
 export const jupiterService = new JupiterService();

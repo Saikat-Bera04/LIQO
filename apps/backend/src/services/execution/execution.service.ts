@@ -1,90 +1,94 @@
-import { randomUUID } from 'node:crypto';
-import type { GuardedQuoteRequest, GuardedQuoteResponse, TradeRecord } from '@depthguard/shared-types';
+import { ORDER_TRACKING_TTL_MS } from '../../config/constants.js';
+import type { ExecuteResult, OrderSummary } from '../../types/execution.types.js';
 import { AppError } from '../../utils/errors.js';
-import { jupiterService } from '../jupiter/jupiter.service.js';
-import { riskService } from '../risk/risk.service.js';
+import { jupiterService, type JupiterService } from '../jupiter/jupiter.service.js';
 
-const tradeStore = new Map<string, TradeRecord>();
+type OrderState = 'issued' | 'executing' | 'executed' | 'unknown';
 
+/** What we remember about an issued order. Never the transaction itself. */
+export interface TrackedOrder {
+  requestId: string;
+  taker: string;
+  inputMint: string;
+  outputMint: string;
+  inAmount: string;
+  outAmount: string;
+  minOutAmount: string;
+  issuedAt: number;
+  state: OrderState;
+  result?: ExecuteResult;
+}
+
+/**
+ * Separates the three steps: quote (no tx) → order (unsigned tx for the user's
+ * wallet) → execute (relay of a tx the user already signed in Phantom).
+ * The backend never signs and never initiates execution on its own.
+ */
 export class ExecutionService {
-  async createGuardedQuote(input: GuardedQuoteRequest): Promise<GuardedQuoteResponse> {
-    const jupQuote = await jupiterService.getQuote(
-      input.inputMint,
-      input.outputMint,
-      input.amount,
-      input.slippageBps
-    );
+  private readonly orders = new Map<string, TrackedOrder>();
 
-    const estimatedSizeUsd = Math.max(100, Number(input.amount) / 1_000_000);
-    const riskAssessment = riskService.evaluatePairRisk('SOL/USDC', estimatedSizeUsd);
+  constructor(private readonly jupiter: JupiterService = jupiterService) {}
 
-    return {
-      quoteId: randomUUID(),
-      inputMint: input.inputMint,
-      outputMint: input.outputMint,
-      inAmount: input.amount,
-      outAmount: jupQuote.outAmount,
-      estimatedPriceImpactBps: Math.round(jupQuote.priceImpactPct * 10_000),
-      riskAssessment,
-      expiresAt: new Date(Date.now() + 30_000).toISOString(),
-    };
+  async createOrder(p: { inputMint: string; outputMint: string; amount: string; slippageBps?: number; taker: string }): Promise<OrderSummary> {
+    const order = await this.jupiter.order(p);
+    this.prune();
+    this.orders.set(order.requestId, {
+      requestId: order.requestId,
+      taker: order.taker,
+      inputMint: order.inputMint,
+      outputMint: order.outputMint,
+      inAmount: order.inAmount,
+      outAmount: order.outAmount,
+      minOutAmount: order.minOutAmount,
+      issuedAt: Date.now(),
+      state: 'issued',
+    });
+    return order;
   }
 
-  beginTrade(params: {
-    trader: string;
-    inputMint: string;
-    outputMint: string;
-    inAmount: string;
-    minOutAmount: string;
-  }): TradeRecord {
-    const now = new Date().toISOString();
-    const record: TradeRecord = {
-      id: randomUUID(),
-      trader: params.trader,
-      inputMint: params.inputMint,
-      outputMint: params.outputMint,
-      inAmount: params.inAmount,
-      minOutAmount: params.minOutAmount,
-      status: 'PENDING',
-      createdAt: now,
-      updatedAt: now,
-    };
-    tradeStore.set(record.id, record);
-    return record;
+  getOrder(requestId: string): TrackedOrder | undefined {
+    this.prune();
+    return this.orders.get(requestId);
   }
 
-  finalizeTrade(tradeId: string, actualOutAmount: string, txSignature?: string): TradeRecord {
-    const existing = tradeStore.get(tradeId);
-    if (!existing) {
-      throw new AppError(404, `Trade ${tradeId} not found`, 'TRADE_NOT_FOUND');
+  /** Relays a user-signed transaction to Jupiter exactly once per requestId. */
+  async execute(signedTransaction: string, requestId: string): Promise<ExecuteResult> {
+    const order = this.getOrder(requestId);
+    if (!order) throw new AppError(404, 'Unknown or expired requestId — request a new order', 'ORDER_UNKNOWN');
+    if (order.state === 'executing') throw new AppError(409, 'This order is already being submitted', 'DUPLICATE_SUBMISSION');
+    if (order.state === 'executed') {
+      throw new AppError(409, 'This order was already submitted', 'DUPLICATE_SUBMISSION', { previous: order.result });
     }
-    const updated: TradeRecord = {
-      ...existing,
-      actualOutAmount,
-      txSignature,
-      status: 'FINALIZED',
-      updatedAt: new Date().toISOString(),
-    };
-    tradeStore.set(tradeId, updated);
-    return updated;
-  }
-
-  cancelTrade(tradeId: string): TradeRecord {
-    const existing = tradeStore.get(tradeId);
-    if (!existing) {
-      throw new AppError(404, `Trade ${tradeId} not found`, 'TRADE_NOT_FOUND');
+    if (order.state === 'unknown') {
+      throw new AppError(409, 'Previous submission outcome is unknown; check POST /api/trade/receipt before retrying', 'SUBMISSION_OUTCOME_UNKNOWN');
     }
-    const updated: TradeRecord = {
-      ...existing,
-      status: 'CANCELLED',
-      updatedAt: new Date().toISOString(),
-    };
-    tradeStore.set(tradeId, updated);
-    return updated;
+
+    order.state = 'executing';
+    try {
+      const res = await this.jupiter.execute(signedTransaction, requestId);
+      order.result = {
+        requestId,
+        status: res.status,
+        signature: res.signature ?? null,
+        code: res.code ?? null,
+        error: res.error ?? null,
+        slot: res.slot != null ? String(res.slot) : null,
+        note: 'Reported by Jupiter. Verify on-chain via POST /api/trade/receipt before treating as settled.',
+      };
+      order.state = 'executed';
+      return order.result;
+    } catch (err) {
+      // A definitive rejection (4xx / rate limit) means nothing was submitted — allow a retry.
+      // Timeouts / 5xx may have landed — block resubmission until a receipt check.
+      const definitive = err instanceof AppError && (err.statusCode === 422 || err.statusCode === 429);
+      order.state = definitive ? 'issued' : 'unknown';
+      throw err;
+    }
   }
 
-  listTrades(): TradeRecord[] {
-    return Array.from(tradeStore.values());
+  private prune(): void {
+    const cutoff = Date.now() - ORDER_TRACKING_TTL_MS;
+    for (const [id, o] of this.orders) if (o.issuedAt < cutoff) this.orders.delete(id);
   }
 }
 

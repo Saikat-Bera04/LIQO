@@ -1,31 +1,35 @@
-import cors from 'cors';
-import express from 'express';
-import helmet from 'helmet';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import Fastify from 'fastify';
 import { env } from './config/env.js';
-import { errorHandler } from './middleware/error-handler.js';
-import { analyticsRouter } from './routes/analytics.routes.js';
-import { healthRouter } from './routes/health.routes.js';
-import { marketRouter } from './routes/market.routes.js';
-import { poolRouter } from './routes/pool.routes.js';
-import { quoteRouter } from './routes/quote.routes.js';
-import { riskRouter } from './routes/risk.routes.js';
-import { tradeRouter } from './routes/trade.routes.js';
+import { registerErrorHandler } from './middleware/error-handler.js';
+import { registerRateLimit } from './middleware/rate-limit.js';
+import { genReqId, registerRequestLogger } from './middleware/request-logger.js';
+import { analyticsRoutes } from './routes/analytics.routes.js';
+import { healthRoutes } from './routes/health.routes.js';
+import { marketRoutes } from './routes/market.routes.js';
+import { poolRoutes } from './routes/pool.routes.js';
+import { quoteRoutes } from './routes/quote.routes.js';
+import { riskRoutes } from './routes/risk.routes.js';
+import { tradeRoutes } from './routes/trade.routes.js';
+import { loggerOptions } from './utils/logger.js';
 
-export function createApp() {
-  const app = express();
+export async function buildApp() {
+  const app = Fastify({ logger: loggerOptions(), genReqId, bodyLimit: 64 * 1024 });
 
-  app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGIN }));
-  app.use(express.json());
+  await app.register(helmet);
+  await app.register(cors, { origin: env.CORS_ORIGIN });
+  await registerRateLimit(app);
+  registerRequestLogger(app);
+  registerErrorHandler(app);
 
-  app.use('/api/health', healthRouter);
-  app.use('/api/markets', marketRouter);
-  app.use('/api/pools', poolRouter);
-  app.use('/api/analytics', analyticsRouter);
-  app.use('/api/risk', riskRouter);
-  app.use('/api/quotes', quoteRouter);
-  app.use('/api/trades', tradeRouter);
+  await app.register(healthRoutes, { prefix: '/api/health' });
+  await app.register(marketRoutes, { prefix: '/api/markets' });
+  await app.register(poolRoutes, { prefix: '/api/pools' });
+  await app.register(analyticsRoutes, { prefix: '/api/analytics' });
+  await app.register(riskRoutes, { prefix: '/api/risk' });
+  await app.register(quoteRoutes, { prefix: '/api/trade' });
+  await app.register(tradeRoutes, { prefix: '/api/trade' });
 
-  app.use(errorHandler);
   return app;
 }

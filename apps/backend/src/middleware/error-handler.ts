@@ -1,52 +1,42 @@
-import type { NextFunction, Request, Response } from 'express';
-import { ZodError, type ZodSchema } from 'zod';
+import type { FastifyError, FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
 import { AppError } from '../utils/errors.js';
 
-export function validateBody<T>(schema: ZodSchema<T>) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      next(new AppError(400, 'Validation failed', 'VALIDATION_ERROR', parsed.error.flatten()));
-      return;
+export function registerErrorHandler(app: FastifyInstance): void {
+  app.setErrorHandler((err: FastifyError | Error, request, reply) => {
+    const requestId = request.id;
+
+    if (err instanceof AppError) {
+      if (err.statusCode >= 500) request.log.warn({ code: err.code, details: err.details }, err.message);
+      return reply.status(err.statusCode).send({
+        error: { code: err.code, message: err.message, details: err.details, requestId },
+      });
     }
-    req.body = parsed.data;
-    next();
-  };
-}
 
-export function errorHandler(
-  err: unknown,
-  _req: Request,
-  res: Response,
-  _next: NextFunction
-): void {
-  if (err instanceof AppError) {
-    res.status(err.statusCode).json({
-      error: {
-        code: err.code,
-        message: err.message,
-        details: err.details,
-      },
-    });
-    return;
-  }
+    if (err instanceof ZodError) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid request',
+          details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+          requestId,
+        },
+      });
+    }
 
-  if (err instanceof ZodError) {
-    res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid request payload',
-        details: err.flatten(),
-      },
-    });
-    return;
-  }
+    // Fastify-generated client errors (rate limit, malformed JSON, payload too large…)
+    const status = (err as FastifyError).statusCode;
+    if (status && status >= 400 && status < 500) {
+      return reply.status(status).send({
+        error: { code: (err as FastifyError).code ?? 'BAD_REQUEST', message: err.message, requestId },
+      });
+    }
 
-  const message = err instanceof Error ? err.message : 'Unexpected server error';
-  res.status(500).json({
-    error: {
-      code: 'INTERNAL_ERROR',
-      message,
-    },
+    request.log.error(err);
+    return reply.status(500).send({ error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error', requestId } });
   });
+
+  app.setNotFoundHandler((request, reply) =>
+    reply.status(404).send({ error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url.split('?')[0]} not found`, requestId: request.id } })
+  );
 }

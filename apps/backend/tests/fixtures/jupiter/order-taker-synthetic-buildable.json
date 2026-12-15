@@ -1,0 +1,53 @@
+{
+ "swapMode": "ExactIn",
+ "inputMint": "So11111111111111111111111111111111111111112",
+ "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+ "inAmount": "100000000",
+ "outAmount": "5565145",
+ "otherAmountThreshold": "5537319",
+ "slippageBps": 50,
+ "priceImpactPct": "-0.0001579314052730061",
+ "priceImpact": -0.01579314052730061,
+ "routePlan": [
+  {
+   "percent": 100,
+   "bps": 10000,
+   "usdValue": 5.563335452321612,
+   "swapInfo": {
+    "ammKey": "proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u",
+    "label": "OKX DEX Router",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "inAmount": "100000000",
+    "outAmount": "5565145"
+   }
+  }
+ ],
+ "feeMint": "So11111111111111111111111111111111111111112",
+ "feeBps": 2,
+ "platformFee": {
+  "feeBps": 2,
+  "feeMint": "So11111111111111111111111111111111111111112"
+ },
+ "signatureFeeLamports": 0,
+ "signatureFeePayer": null,
+ "prioritizationFeeLamports": 0,
+ "prioritizationFeePayer": null,
+ "rentFeeLamports": 0,
+ "rentFeePayer": null,
+ "swapType": "aggregator",
+ "router": "okx",
+ "guaranteedPrice": false,
+ "transaction": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+ "gasless": false,
+ "jitOptimized": false,
+ "requestId": "01a27905-b575-73c9-a821-f4ef48b93766",
+ "taker": "6vwCHKCaNyfhTqnaHx8ea3kbKLN8jjrbFGJEtUPuhp7L",
+ "inUsdValue": 5.564214216492062,
+ "outUsdValue": 5.563335452321612,
+ "swapUsdValue": 5.563335452321612,
+ "mode": "manual",
+ "totalTime": 241,
+ "lastValidBlockHeight": "459000000",
+ "_synthetic": "Derived from the live insufficient-funds response; transaction is a placeholder, not a real Solana transaction."
+}

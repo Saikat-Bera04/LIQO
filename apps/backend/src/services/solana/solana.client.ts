@@ -5,7 +5,7 @@ import { requestJson } from '../../utils/http-client.js';
 
 /**
  * Minimal Solana JSON-RPC client (Helius when HELIUS_RPC_URL is set, public RPC otherwise).
- * Read methods only: this backend never submits transactions over RPC.
+ * Mostly reads. sendTransaction is used only by GuardService.submit, for a wallet-signed transaction identical to the one issued.
  * The RPC URL can contain an API key — it is never logged or returned.
  */
 export class SolanaClient {

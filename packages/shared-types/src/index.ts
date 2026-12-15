@@ -35,7 +35,16 @@ export interface HealthResponse {
     coingecko: { configured: boolean; plan: string };
     jupiter: { apiKeyConfigured: boolean };
     rpc: { ok: boolean; provider: string; health?: string; slot?: number; latencyMs?: number; error?: string };
+    depthguard: GuardStatus;
   };
+}
+
+export interface GuardStatus {
+  programId: string;
+  /** Executable on the cluster behind the backend's RPC. Guarded swaps require it. */
+  deployed: boolean;
+  checkedAt: string;
+  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -297,7 +306,45 @@ export interface Receipt {
   inputDelta: TokenDelta | null;
   outputDelta: TokenDelta | null;
   realizedExecutionDeviationPct: number | null;
+  /** DepthGuard's on-chain ExecutionReceipt, when the transaction carried the guard. */
+  guard: GuardReceipt | null;
   checks: string[];
+}
+
+/** Decoded ExecutionReceipt event (base units of the output mint). */
+export interface GuardReceipt {
+  programId: string;
+  user: string;
+  tradeId: string;
+  outputMint: string;
+  outputTokenAccount: string;
+  initialBalance: string;
+  finalBalance: string;
+  receivedAmount: string;
+  minimumOutput: string;
+  slot: string;
+}
+
+/** Jupiter /build route wrapped in DepthGuard begin_trade / finalize_trade, unsigned. */
+export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
+  requestId: string;
+  taker: string;
+  transaction: string;
+  lastValidBlockHeight: string;
+  guard: {
+    programId: string;
+    tradeId: string;
+    session: string;
+    outputTokenAccount: string;
+    minimumOutput: string;
+    computeUnitLimit: number;
+  };
+}
+
+export interface GuardedSubmitResult {
+  requestId: string;
+  signature: string;
+  note: string;
 }
 
 export interface ApiErrorBody {

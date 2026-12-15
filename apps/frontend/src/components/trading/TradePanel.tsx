@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import { ArrowUpDown } from 'lucide-react';
+import { useGuardStatus } from '@/hooks/useGuardStatus';
 import { useSwapExecution } from '@/hooks/useSwapExecution';
 import { useTradeQuote } from '@/hooks/useTradeQuote';
 import { useWallet } from '@/hooks/useWallet';
@@ -47,6 +49,12 @@ export function TradePanel({ tokens }: TradePanelProps) {
   const { connected, publicKey, connect } = useWallet();
   const { quote, quoteError, isFetchingQuote, fetchQuote } = useTradeQuote(tokens);
   const executeSwap = useSwapExecution();
+  const guard = useGuardStatus();
+
+  // Guarded mode is only selectable while the backend's cluster has the program.
+  useEffect(() => {
+    if (!guard.available && protectionMode === 'anchor_guard') setProtectionMode('standard_min_out');
+  }, [guard.available, protectionMode, setProtectionMode]);
 
   const handleFetchQuote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,15 +167,22 @@ export function TradePanel({ tokens }: TradePanelProps) {
               />
               <span>Standard Jupiter Minimum-Output</span>
             </label>
-            <label className="flex items-center gap-2 text-[#0D0D0C]/45">
+            <label className={`flex items-center gap-2 ${guard.available ? 'text-[#0D0D0C]' : 'text-[#0D0D0C]/45'}`}>
               <input
                 type="radio"
                 name="protectionMode"
                 checked={protectionMode === 'anchor_guard'}
-                disabled
+                disabled={!guard.available || busy}
                 onChange={() => setProtectionMode('anchor_guard')}
               />
-              <span>DepthGuard on-chain guard (program not deployed)</span>
+              <span>
+                DepthGuard on-chain guard
+                {guard.loading
+                  ? ' (checking…)'
+                  : guard.available
+                    ? ''
+                    : ' (program not deployed on this network)'}
+              </span>
             </label>
           </div>
         </div>

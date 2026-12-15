@@ -1,5 +1,7 @@
+import { env } from '../../config/env.js';
 import type { Receipt } from '../../types/execution.types.js';
 import { Decimal, round } from '../../utils/decimal.js';
+import { guardReceipts } from '../guard/guard.receipt.js';
 import { ownerDelta, ownerSigned, transactionService, type TransactionService } from '../solana/transaction.service.js';
 
 export interface ReceiptRequest {
@@ -9,6 +11,8 @@ export interface ReceiptRequest {
   outputMint: string;
   quotedOutAmount?: string;
   minOutAmount?: string;
+  /** Set for guarded orders: success then also requires DepthGuard's receipt for this trade id. */
+  guardTradeId?: string;
 }
 
 /**
@@ -17,7 +21,10 @@ export interface ReceiptRequest {
  * owner, and must have increased the owner's output-token balance.
  */
 export class ReceiptService {
-  constructor(private readonly txs: TransactionService = transactionService) {}
+  constructor(
+    private readonly txs: TransactionService = transactionService,
+    private readonly guardProgramId: string = env.DEPTHGUARD_PROGRAM_ID
+  ) {}
 
   async verify(req: ReceiptRequest): Promise<Receipt> {
     const checks: string[] = [];
@@ -34,6 +41,7 @@ export class ReceiptService {
       inputDelta: null,
       outputDelta: null,
       realizedExecutionDeviationPct: null,
+      guard: null,
       checks,
     };
 
@@ -72,6 +80,19 @@ export class ReceiptService {
       return { ...base, status: 'failed' };
     }
     checks.push('Owner signed the transaction.');
+
+    base.guard =
+      guardReceipts(tx, this.guardProgramId).find(
+        (r) => r.user === req.owner && r.outputMint === req.outputMint && (!req.guardTradeId || r.tradeId === req.guardTradeId)
+      ) ?? null;
+    if (base.guard) {
+      checks.push(
+        `DepthGuard receipt: trade ${base.guard.tradeId} received ${base.guard.receivedAmount} ≥ minimum ${base.guard.minimumOutput}, enforced on-chain.`
+      );
+    } else if (req.guardTradeId) {
+      checks.push(`No DepthGuard receipt for trade ${req.guardTradeId}: this was not a protected execution.`);
+      return { ...base, status: 'failed' };
+    }
 
     base.inputDelta = ownerDelta(tx, req.owner, req.inputMint);
     base.outputDelta = ownerDelta(tx, req.owner, req.outputMint);

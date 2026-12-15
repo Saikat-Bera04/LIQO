@@ -58,6 +58,20 @@ export function ExecutionStatus({ phase, txSignature, receipt, error }: Executio
             <dt className="text-[#0D0D0C]/60">Received (base units)</dt>
             <dd className="font-semibold text-[#15803d]">{receipt.outputDelta?.delta ?? '—'}</dd>
           </div>
+          {receipt.guard ? (
+            <>
+              <div className="flex justify-between">
+                <dt className="text-[#0D0D0C]/60">DepthGuard receipt</dt>
+                <dd className="text-[#15803d]">trade {receipt.guard.tradeId.slice(0, 8)}… (on-chain)</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#0D0D0C]/60">Guard: received / minimum</dt>
+                <dd className="text-[#0D0D0C]">
+                  {receipt.guard.receivedAmount} / {receipt.guard.minimumOutput}
+                </dd>
+              </div>
+            </>
+          ) : null}
           {receipt.realizedExecutionDeviationPct !== null ? (
             <div className="flex justify-between">
               <dt className="text-[#0D0D0C]/60">Vs quoted output</dt>

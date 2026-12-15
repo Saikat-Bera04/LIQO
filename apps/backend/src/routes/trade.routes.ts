@@ -6,5 +6,8 @@ import { EXPENSIVE, SUBMISSION } from '../middleware/rate-limit.js';
 export const tradeRoutes: FastifyPluginAsync = async (app) => {
   app.post('/order', EXPENSIVE, tradeController.order);
   app.post('/execute', SUBMISSION, tradeController.execute);
+  // Guarded: Jupiter /build wrapped in DepthGuard begin/finalize → user signs → backend sends once.
+  app.post('/guarded-order', EXPENSIVE, tradeController.guardedOrder);
+  app.post('/guarded-submit', SUBMISSION, tradeController.guardedSubmit);
   app.post('/receipt', EXPENSIVE, tradeController.receipt);
 };

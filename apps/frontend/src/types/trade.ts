@@ -1,5 +1,8 @@
 export type {
   ExecuteResult,
+  GuardedOrderSummary,
+  GuardedSubmitResult,
+  GuardReceipt,
   OrderSummary,
   QuoteSummary,
   Receipt,

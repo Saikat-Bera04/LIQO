@@ -42,7 +42,7 @@ export function SwapSummary({
           <span className="text-[#0D0D0C]/60">Protection</span>
           <span className="text-[#0D0D0C]">
             {protectionMode === 'anchor_guard'
-              ? 'DepthGuard on-chain guard (not deployed)'
+              ? 'DepthGuard: reverts unless min. output arrives'
               : 'Standard Jupiter Minimum-Output'}
           </span>
         </div>

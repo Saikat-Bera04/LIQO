@@ -27,8 +27,9 @@ to any public cluster.
 | Rust unit tests for the balance check (incl. u64 extremes) | 6 passing |
 | Local-validator tests: guard, atomicity, security | 27 passing |
 | Composition with a real Jupiter `/build` route on a mainnet fork | 4 passing (see below) |
-| Real mainnet guarded swap | **Not done.** Not deployed; no funded wallet was used. |
-| Devnet / mainnet deployment | **Not done.** |
+| Backend guarded flow (order → sign → submit → receipt) on a mainnet fork | Passing (`apps/backend`, `pnpm e2e:guard-fork`) |
+| Devnet deployment | **Done** 2026-12-15, slot 533360546. The same 27 tests pass against it. |
+| Mainnet deployment / real mainnet guarded swap | **Not done.** Jupiter routes exist only on mainnet, so guarded swaps in the app stay unavailable until then. |
 
 ## Instructions
 
@@ -236,7 +237,25 @@ is rate limited to 0.5 requests per second.
 
 ## Deployment
 
-Not deployed anywhere. Before any deployment:
+**Devnet:** deployed 2026-12-15.
+
+| | |
+| --- | --- |
+| Program ID | `6gMmVMju3Gom9tpdBrXBFtSSJuzLTtyYTc1WY3uiF1zc` |
+| ProgramData | `Hk1XbxAbQh7RrQmbjrJA3Z9rXbWPyu98obyHmFu5t8ie` |
+| Upgrade authority | `59zt1exNbAJfhijRhZxp7CDngeXv6NiahqePfNdBj4p5` (a local devnet-only keypair) |
+| Deploy signature | `5bjvrqYdPmgW8S1i8V7bwYpTgTwRvVVZ8t8wTmcEoxKn6pu4x6iZ97NMkCnbKbkNui8kfBWYCpoVC68uFvjU12Cw` |
+
+Run the test suite against devnet. `FUND_SOL` lowers the SOL handed to each test user, from 2 to 0.02:
+
+```bash
+ANCHOR_PROVIDER_URL=https://api.devnet.solana.com ANCHOR_WALLET=~/.config/solana/id.json \
+  FUND_SOL=0.02 npx ts-mocha -p ./tsconfig.json -t 1000000 --exit tests/*.ts
+```
+
+The run costs about 0.7 devnet SOL in rent and transfers, and public devnet RPC rate limits make it take about 10 minutes.
+
+**Mainnet:** not deployed. Before any deployment:
 
 1. **Program keypair.** `target/deploy/depthguard-keypair.json` determines the
    program ID. It is git-ignored. Keep it, or generate a new one and run
@@ -247,7 +266,9 @@ Not deployed anywhere. Before any deployment:
    solana config set --url devnet
    anchor deploy --provider.cluster devnet
    ```
-   Then run a guarded swap against a devnet pool or the test-swap pattern.
+   Then run `tests/*.ts` against it (above). Jupiter does not route on
+   devnet, so devnet proves the deployment and the guard with the test swap,
+   not a Jupiter route.
 3. **Mainnet** only after a review of this code, and with the upgrade
    authority held by a multisig or hardware wallet, never a hot keypair on
    a server:

@@ -19,9 +19,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Order → Phantom signature → one submission → on-chain receipt.
  * The backend never signs: the wallet holder authorizes every swap, and
  * success is only reported once the receipt endpoint confirms the balance change.
+ *
+ * Standard mode: Jupiter /order, relayed through Jupiter /execute.
+ * Guarded mode: Jupiter /build wrapped in DepthGuard begin/finalize, sent by
+ * the backend over RPC; success additionally needs the program's on-chain receipt.
  */
 export function useSwapExecution() {
-  const { slippageBps } = useTradeFormStore();
+  const { slippageBps, protectionMode } = useTradeFormStore();
   const { quote } = useQuoteStore();
   const { setPhase, setTxSignature, setReceipt, setExecutionError } = useExecutionStore();
 
@@ -40,17 +44,17 @@ export function useSwapExecution() {
       setReceipt(null);
 
       try {
+        const guarded = protectionMode === 'anchor_guard';
+        const request = { inputMint, outputMint, amount: quote.inAmount, slippageBps, taker: owner };
         setPhase('building_order');
-        const { order } = await tradeService.order({
-          inputMint,
-          outputMint,
-          amount: quote.inAmount,
-          slippageBps,
-          taker: owner,
-        });
+        const { order } = guarded ? await tradeService.guardedOrder(request) : await tradeService.order(request);
         // The order is a fresh quote: never sign for less than the user reviewed.
         if (BigInt(order.minOutAmount) < BigInt(quote.minOutAmount)) {
-          throw new Error('The price moved: the order’s minimum output is below the reviewed quote. Fetch a new quote.');
+          throw new Error(
+            guarded
+              ? `The guarded route’s minimum output (${order.minOutAmount}) is below the reviewed quote (${quote.minOutAmount}): Jupiter /build chose a different route than the quote. Fetch a new quote or use standard mode.`
+              : 'The price moved: the order’s minimum output is below the reviewed quote. Fetch a new quote.'
+          );
         }
 
         setPhase('awaiting_wallet_signature');
@@ -58,13 +62,20 @@ export function useSwapExecution() {
         const signed = await provider.signTransaction(tx);
 
         setPhase('submitting');
-        const { execution } = await tradeService.execute(toBase64(signed.serialize()), order.requestId);
-        if (!execution.signature) {
-          throw new Error(execution.error ?? 'Jupiter did not return a transaction signature.');
+        const signedB64 = toBase64(signed.serialize());
+        let signature: string;
+        if (guarded) {
+          ({ signature } = (await tradeService.guardedSubmit(signedB64, order.requestId)).submission);
+        } else {
+          const { execution } = await tradeService.execute(signedB64, order.requestId);
+          if (!execution.signature) {
+            throw new Error(execution.error ?? 'Jupiter did not return a transaction signature.');
+          }
+          signature = execution.signature;
         }
-        setTxSignature(execution.signature);
+        setTxSignature(signature);
         saveTrade({
-          signature: execution.signature,
+          signature,
           owner,
           inputMint,
           outputMint,
@@ -79,7 +90,7 @@ export function useSwapExecution() {
         let receipt: Receipt | null = null;
         for (let i = 0; i < RECEIPT_ATTEMPTS; i++) {
           ({ receipt } = await tradeService.receipt({
-            signature: execution.signature,
+            signature,
             owner,
             inputMint,
             outputMint,
@@ -89,14 +100,16 @@ export function useSwapExecution() {
           await sleep(RECEIPT_INTERVAL_MS);
         }
         setReceipt(receipt);
-        if (receipt?.status === 'success') {
+        if (receipt?.status === 'success' && (!guarded || receipt.guard)) {
           setPhase('verified');
         } else {
           setPhase('failed');
           setExecutionError(
             receipt?.status === 'pending' || receipt?.status === 'not_found'
               ? 'Not confirmed yet. Check the History page later; it re-verifies on-chain.'
-              : `On-chain verification: ${receipt?.status ?? 'unknown'}.`
+              : receipt?.status === 'success'
+                ? 'Settled without a DepthGuard receipt: not a protected execution.'
+                : `On-chain verification: ${receipt?.status ?? 'unknown'}.`
           );
         }
       } catch (err) {
@@ -104,6 +117,6 @@ export function useSwapExecution() {
         setExecutionError(err instanceof Error ? err.message : 'Execution failed.');
       }
     },
-    [quote, setExecutionError, setPhase, setReceipt, setTxSignature, slippageBps]
+    [protectionMode, quote, setExecutionError, setPhase, setReceipt, setTxSignature, slippageBps]
   );
 }

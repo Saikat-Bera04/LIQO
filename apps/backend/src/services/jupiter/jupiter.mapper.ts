@@ -4,7 +4,7 @@ import { Decimal } from '../../utils/decimal.js';
 import type { JupiterOrder } from './jupiter.client.js';
 
 /** Price impact in percent. Prefers `priceImpact` (percent); falls back to deprecated `priceImpactPct` (fraction). */
-export function priceImpactPercent(raw: JupiterOrder): number | null {
+export function priceImpactPercent(raw: Partial<Pick<JupiterOrder, 'priceImpact' | 'priceImpactPct'>>): number | null {
   if (typeof raw.priceImpact === 'number' && Number.isFinite(raw.priceImpact)) return raw.priceImpact;
   if (raw.priceImpactPct) {
     try {
@@ -17,7 +17,7 @@ export function priceImpactPercent(raw: JupiterOrder): number | null {
   return null;
 }
 
-export function mapRoute(raw: JupiterOrder): RouteHop[] {
+export function mapRoute(raw: Pick<JupiterOrder, 'routePlan'>): RouteHop[] {
   return raw.routePlan.map((s) => ({
     ammKey: s.swapInfo.ammKey,
     label: s.swapInfo.label ?? 'unknown',

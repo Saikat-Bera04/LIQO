@@ -118,6 +118,8 @@ export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
 export interface GuardedSubmitResult {
   requestId: string;
   signature: string;
+  /** Programs of instructions the wallet added while signing (outside the guarded swap). */
+  walletAddedPrograms: string[];
   /** Sent, not settled: confirm with POST /api/trade/receipt. */
   note: string;
 }

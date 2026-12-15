@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { ArrowUpDown } from 'lucide-react';
 import { useGuardStatus } from '@/hooks/useGuardStatus';
 import { NETWORKS } from '@/lib/networks';
+import { switchNetwork } from '@/lib/switch-network';
 import { useNetworkStore } from '@/stores/network.store';
 import { useSwapExecution } from '@/hooks/useSwapExecution';
 import { useTradeQuote } from '@/hooks/useTradeQuote';
@@ -54,6 +55,16 @@ export function TradePanel({ tokens }: TradePanelProps) {
   const guard = useGuardStatus();
   const cluster = useNetworkStore((s) => s.cluster);
   const network = NETWORKS[cluster];
+
+  // The remembered cluster is restored after load, while the form starts with
+  // mainnet defaults: keep the pair inside the selected network's token list.
+  useEffect(() => {
+    const mints = new Set(tokens.map((t) => t.mint));
+    if (!mints.has(inputMint) || !mints.has(outputMint)) {
+      setInputMint(tokens[0]!.mint);
+      setOutputMint(tokens[1]!.mint);
+    }
+  }, [tokens, inputMint, outputMint, setInputMint, setOutputMint]);
 
   // Devnet has no Jupiter, so it is guarded only. On mainnet, guarded mode is
   // selectable only while the program is deployed there.
@@ -177,11 +188,14 @@ export function TradePanel({ tokens }: TradePanelProps) {
                 type="radio"
                 name="protectionMode"
                 checked={protectionMode === 'standard_min_out'}
-                disabled={!network.standardSwapAvailable || busy}
-                onChange={() => setProtectionMode('standard_min_out')}
+                disabled={busy}
+                onChange={() =>
+                  network.standardSwapAvailable ? setProtectionMode('standard_min_out') : switchNetwork('mainnet')
+                }
               />
-              <span className={network.standardSwapAvailable ? '' : 'text-[#0D0D0C]/45'}>
-                Standard Jupiter Minimum-Output{network.standardSwapAvailable ? '' : ' (Jupiter is mainnet only)'}
+              <span>
+                Standard Jupiter Minimum-Output
+                {network.standardSwapAvailable ? '' : ' (Jupiter is mainnet only: switches to Mainnet)'}
               </span>
             </label>
             <label className={`flex items-center gap-2 ${guard.available ? 'text-[#0D0D0C]' : 'text-[#0D0D0C]/45'}`}>

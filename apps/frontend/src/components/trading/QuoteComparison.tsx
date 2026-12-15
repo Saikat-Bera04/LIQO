@@ -13,7 +13,7 @@ export function QuoteComparison({ quote, tokens }: QuoteComparisonProps) {
   if (!quote) {
     return (
       <div className="liqo-box p-4 text-xs text-[#0D0D0C]/65">
-        Fetch an executable Jupiter quote from the backend to compare expected output against market reference prices.
+        Fetch an executable quote from the backend to see expected and minimum output before signing.
       </div>
     );
   }
@@ -29,7 +29,7 @@ export function QuoteComparison({ quote, tokens }: QuoteComparisonProps) {
         <h2 className="text-xs font-medium uppercase tracking-wider text-[#0D0D0C]/55">
           Executable Quote Comparison
         </h2>
-        <DataFreshness provenance={provenanceOf('jupiter-swap-v2', quote.fetchedAt, false)} />
+        <DataFreshness provenance={provenanceOf(quote.source, quote.fetchedAt, false)} />
       </div>
 
       <dl className="divide-y divide-[#0D0D0C]/10 text-xs">

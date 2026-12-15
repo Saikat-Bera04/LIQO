@@ -18,7 +18,7 @@ export default function ExecutePage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-[#0D0D0C]">Guarded Execution Terminal</h1>
         <p className="text-xs text-[#0D0D0C]/60">
-          Inspect executable Jupiter quotes, reference deviation, and risk warnings before authorizing your wallet to sign.
+          Inspect executable quotes (Jupiter on mainnet, Orca on devnet), reference deviation, and risk warnings before authorizing your wallet to sign.
         </p>
       </div>
 

@@ -346,6 +346,7 @@ export interface GuardedOrderSummary extends Omit<QuoteSummary, 'requestId'> {
 export interface GuardedSubmitResult {
   requestId: string;
   signature: string;
+  walletAddedPrograms: string[];
   note: string;
 }
 

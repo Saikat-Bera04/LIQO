@@ -213,3 +213,49 @@ describe('Orca devnet route source', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('checkSignedAgainstIssued (wallet edits while signing)', async () => {
+  const { checkSignedAgainstIssued } = await import('../../src/services/guard/guard.verify.js');
+  const { ComputeBudgetProgram, TransactionInstruction, TransactionMessage } = await import('@solana/web3.js');
+  const programId = new PublicKey(PROGRAM_ID);
+  const parts = jupiterSwapParts(build);
+  const user = new PublicKey(build.setupInstructions[0]!.accounts[0]!.pubkey);
+  const blockhash = '11111111111111111111111111111111';
+  const issued = composeGuardedTransaction(
+    parts,
+    { programId, user, outputMint: new PublicKey(USDC), outputTokenAccount: user, tokenProgram: TOKEN_PROGRAM_ID, tradeId: 7n },
+    { minimumOutput: 557_105n, computeUnitLimit: 300_000, recentBlockhash: blockhash }
+  ).message;
+  const issuedIxs = TransactionMessage.decompile(issued, { addressLookupTableAccounts: parts.lookupTables }).instructions;
+  const memo = new TransactionInstruction({ programId: new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'), keys: [], data: Buffer.from('wallet') });
+  const recompile = (ixs: InstanceType<typeof TransactionInstruction>[], hash = blockhash) =>
+    new TransactionMessage({ payerKey: user, recentBlockhash: hash, instructions: ixs }).compileToV0Message(parts.lookupTables);
+  const check = (m: Parameters<typeof checkSignedAgainstIssued>[0]) => checkSignedAgainstIssued(m, issued, parts.lookupTables, programId);
+  const beginAt = issuedIxs.findIndex((ix) => ix.programId.equals(programId));
+
+  it('accepts the issued message, and wallet additions outside the guarded swap', () => {
+    expect(check(issued)).toEqual({ ok: true, walletAddedPrograms: [] });
+    const withWalletEdits = recompile([
+      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 5_000 }),
+      ...issuedIxs.filter((ix) => !ix.programId.equals(ComputeBudgetProgram.programId)),
+      memo,
+    ]);
+    expect(check(withWalletEdits)).toEqual({ ok: true, walletAddedPrograms: [memo.programId.toBase58()] });
+  });
+
+  it('refuses an instruction inserted inside the guarded swap', () => {
+    const ixs = [...issuedIxs];
+    ixs.splice(beginAt + 1, 0, memo);
+    expect(check(recompile(ixs))).toMatchObject({ ok: false, reason: expect.stringMatching(/inside the guarded swap/) });
+  });
+
+  it('refuses a changed minimum, a dropped instruction, or another blockhash', () => {
+    const lowered = [...issuedIxs];
+    const data = Buffer.from(lowered[beginAt]!.data);
+    data.writeBigUInt64LE(1n, 16);
+    lowered[beginAt] = new TransactionInstruction({ ...lowered[beginAt]!, data });
+    expect(check(recompile(lowered))).toMatchObject({ ok: false, reason: 'a DepthGuard instruction was added or modified' });
+    expect(check(recompile(issuedIxs.filter((_, i) => i !== beginAt + 1)))).toMatchObject({ ok: false });
+    expect(check(recompile(issuedIxs, PROGRAM_ID))).toEqual({ ok: false, reason: 'blockhash changed' });
+  });
+});

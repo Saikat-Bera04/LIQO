@@ -73,7 +73,12 @@ Jupiter's `/execute` refuses transactions it did not build, so guarded swaps tak
 
    The minimum is Jupiter's slippage-adjusted `otherAmountThreshold`, now enforced by the program on the wallet's own output account. A failing simulation returns `422 GUARD_SIMULATION_FAILED`.
 2. The wallet signs it.
-3. `POST /api/trade/guarded-submit` sends the transaction over RPC **only if its message is byte-identical to the one issued**; otherwise it returns `400 TRANSACTION_MISMATCH`. Each order can be sent once. A preflight rejection allows a retry; an ambiguous failure blocks resubmission until a receipt has been checked.
+3. `POST /api/trade/guarded-submit` sends the transaction over RPC only if it still carries the issued order intact; otherwise it returns `400 TRANSACTION_MISMATCH` with the reason. Wallets edit transactions while signing (Phantom adds its own safety assertions and may set priority fees), so the check is not byte equality (`guard.verify.ts`):
+   - same fee payer and blockhash, and no lookup tables the backend did not supply;
+   - every issued instruction except compute-budget ones is present, unmodified and in order;
+   - nothing is inserted between `begin_trade` and `finalize_trade`, and no DepthGuard instruction is added.
+
+   Wallet-added instructions elsewhere are allowed and listed in `submission.walletAddedPrograms`. Each order can be sent once. A preflight rejection allows a retry; an ambiguous failure blocks resubmission until a receipt has been checked.
 4. `POST /api/trade/receipt` with the `dg-` requestId also requires DepthGuard's on-chain `ExecutionReceipt` event for that trade id, read from the program's self-CPI. Without it the status is `failed`: "not a protected execution". `receipt.guard` carries the decoded event.
 
 **Devnet.** Jupiter has no devnet routing. With `cluster: "devnet"`, quotes and guarded orders use Orca's Whirlpool program on its devnet SOL/devUSDC pool (`3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt`); devUSDC is Orca's test token. The transaction is sent and verified through `DEVNET_RPC_URL`, and the guard is identical. Devnet is guarded-only. `pnpm e2e:guard-devnet` makes two real guarded devnet swaps (SOL→devUSDC→SOL) with a local devnet keypair.

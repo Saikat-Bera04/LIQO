@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { PublicKey, VersionedTransaction, type AddressLookupTableAccount, type VersionedMessage } from '@solana/web3.js';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { ORDER_TRACKING_TTL_MS, QUOTE_MAX_AGE_MS } from '../../config/constants.js';
@@ -16,6 +16,7 @@ import {
   type GuardAccounts,
   type SwapParts,
 } from './guard.instructions.js';
+import { checkSignedAgainstIssued } from './guard.verify.js';
 import { JupiterRouteSource, OrcaDevnetRouteSource, type RouteSource } from './route-sources.js';
 
 export type Cluster = 'mainnet' | 'devnet';
@@ -46,8 +47,9 @@ export interface TrackedGuardedOrder {
   outputMint: string;
   outAmount: string;
   minOutAmount: string;
-  /** Unsigned message bytes we issued; a submission must sign exactly these. */
-  message: Buffer;
+  /** The unsigned message we issued; a submission is checked against it (guard.verify.ts). */
+  message: VersionedMessage;
+  lookupTables: AddressLookupTableAccount[];
   issuedAt: number;
   state: GuardedState;
   result?: GuardedSubmitResult;
@@ -138,7 +140,8 @@ export class GuardService {
       outputMint: p.outputMint,
       outAmount: route.outAmount,
       minOutAmount: minimumOutput.toString(),
-      message: Buffer.from(tx.message.serialize()),
+      message: tx.message,
+      lookupTables: route.parts.lookupTables,
       issuedAt: fetchedAt,
       state: 'issued',
     });
@@ -179,7 +182,7 @@ export class GuardService {
     return this.orders.get(requestId);
   }
 
-  /** Sends a wallet-signed guarded transaction once, if it is exactly the one issued. */
+  /** Sends a wallet-signed guarded transaction once, if it still carries the issued order intact. */
   async submit(signedTransaction: string, requestId: string): Promise<GuardedSubmitResult> {
     const order = this.getOrder(requestId);
     if (!order) throw new AppError(404, 'Unknown or expired requestId — request a new guarded order', 'ORDER_UNKNOWN');
@@ -197,8 +200,9 @@ export class GuardService {
     } catch {
       throw new AppError(400, 'signedTransaction is not a valid versioned transaction', 'VALIDATION_ERROR');
     }
-    if (!Buffer.from(tx.message.serialize()).equals(order.message)) {
-      throw new AppError(400, 'Signed transaction differs from the issued guarded order', 'TRANSACTION_MISMATCH');
+    const check = checkSignedAgainstIssued(tx.message, order.message, order.lookupTables, this.programId);
+    if (!check.ok) {
+      throw new AppError(400, `Signed transaction does not match the issued guarded order: ${check.reason}`, 'TRANSACTION_MISMATCH');
     }
     const feePayerSig = tx.signatures[0];
     if (!feePayerSig || feePayerSig.every((b) => b === 0)) {
@@ -216,6 +220,7 @@ export class GuardService {
       order.result = {
         requestId,
         signature,
+        walletAddedPrograms: check.walletAddedPrograms,
         note: 'Sent to the cluster, not settled. Verify with POST /api/trade/receipt.',
       };
       order.state = 'submitted';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DataFreshness } from '@/components/common/DataFreshness';
 import { LiquidityDistribution } from '@/components/liquidity/LiquidityDistribution';
 import { PoolComparison } from '@/components/liquidity/PoolComparison';
@@ -29,6 +29,15 @@ export default function AnalyticsPage() {
   const quoteMint = selectedBaseMint === DEFAULT_QUOTE_MINT ? tokens[0]!.mint : DEFAULT_QUOTE_MINT;
   const quoteToken = tokens.find((t) => t.mint === quoteMint);
   const baseUnits = base ? decimalToBaseUnits(amount, base.decimals) : null;
+  // Evaluate on open and whenever the token or amount changes (debounced while typing).
+  useEffect(() => {
+    if (!baseUnits) return;
+    const t = setTimeout(() => {
+      void evaluate({ inputMint: selectedBaseMint, outputMint: quoteMint, amount: baseUnits, slippageBps: 50 });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [baseUnits, evaluate, quoteMint, selectedBaseMint]);
+
   const poolNames = Object.fromEntries(pools.map((p) => [p.address, `${p.dex ?? '?'} ${p.name ?? ''}`.trim()]));
 
   return (
@@ -62,7 +71,7 @@ export default function AnalyticsPage() {
             }
             className="rounded-full border border-[#0D0D0C] bg-[#0D0D0C] px-4 py-1.5 text-xs font-medium text-[#FBF6EF] transition hover:bg-transparent hover:text-[#0D0D0C] disabled:opacity-50"
           >
-            {loading ? 'Evaluating…' : `Evaluate ${amount || '0'} ${base?.symbol ?? ''} → ${quoteToken?.symbol ?? ''}`}
+            {loading ? 'Evaluating…' : `Re-evaluate ${amount || '0'} ${base?.symbol ?? ''} → ${quoteToken?.symbol ?? ''}`}
           </button>
         </div>
       </div>

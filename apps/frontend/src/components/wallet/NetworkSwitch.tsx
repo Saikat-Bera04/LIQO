@@ -2,25 +2,14 @@
 
 import { NETWORKS, type Cluster } from '@/lib/networks';
 import { useNetworkStore } from '@/stores/network.store';
-import { useExecutionStore, useQuoteStore, useTradeFormStore } from '@/stores/trade.store';
+import { switchNetwork } from '@/lib/switch-network';
 
 /** Mainnet (Jupiter, real funds) or Devnet (Orca devnet pool, test funds, DepthGuard always on). */
 export function NetworkSwitch() {
-  const { cluster, setCluster } = useNetworkStore();
+  const cluster = useNetworkStore((s) => s.cluster);
 
   const choose = (next: Cluster) => {
-    if (next === cluster) return;
-    setCluster(next);
-    const [base, quote] = NETWORKS[next].tokens;
-    const form = useTradeFormStore.getState();
-    form.setInputMint(base!.mint);
-    form.setOutputMint(quote!.mint);
-    form.setProtectionMode(NETWORKS[next].standardSwapAvailable ? 'standard_min_out' : 'anchor_guard');
-    const q = useQuoteStore.getState();
-    q.setQuote(null);
-    q.setQuoteError(null);
-    q.setRisk(null);
-    useExecutionStore.getState().resetExecution();
+    if (next !== cluster) switchNetwork(next);
   };
 
   return (
